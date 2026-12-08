@@ -74,14 +74,6 @@ export function AssignWizard({
       ),
     ],
   ];
-  const exit = () => navigate({ name: "customer", id: customerId, tab: "signatures" });
-
-  function back() {
-    if (step > 0) goTo(step - 1);
-    else if (templateId) navigate({ name: "template", customerId, templateId });
-    else exit();
-  }
-
   function goTo(next: number) {
     if (next > 0 && (selectionError || scheduleError)) {
       setError(selectionError || scheduleError);
@@ -131,8 +123,7 @@ export function AssignWizard({
   return (
     <WizardFrame
       stepNumber={step + 2}
-      onBack={back}
-      onExit={step > 0 ? exit : undefined}
+      onEdit={step > 0 ? () => goTo(0) : undefined}
       fitTable={step === 0}
       footerRight={
         step === 0 ? (
@@ -325,7 +316,7 @@ export function AssignWizard({
         job={job}
         onClose={() => {
           setJob(null);
-          exit();
+          navigate({ name: "customer", id: customerId, tab: "signatures" });
         }}
       />
     </WizardFrame>

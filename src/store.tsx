@@ -17,13 +17,17 @@ import {
   type DirectoryUser,
   type Delegation,
   type ExternalContact,
+  type ForwardingPlan,
   type LogEntry,
   type Seed,
   type Template,
+  type VacationPlan,
 } from "./data";
 import { clearDemoRecallHistory } from "./emailRecallDemo";
 
 export type CustomerTab =
+  | "overview"
+  | "directory"
   | "signatures"
   | "delegates"
   | "forwarding"
@@ -75,12 +79,25 @@ interface Store {
   logout: () => void;
   connected: boolean;
   accessGrants: AccessGrant[];
+  vacationPlans: VacationPlan[];
+  saveVacationPlans: (plans: VacationPlan[]) => void;
+  forwardingPlans: ForwardingPlan[];
+  saveForwardingPlan: (plan: ForwardingPlan) => void;
   previewWorkspace: () => void;
   verifyConnection: (file: File) => Promise<string | null>;
   grantAccess: (
     userId: string,
     role: AccessRole,
   ) => "granted" | "duplicate" | "invalid-user" | "forbidden";
+  grantAccessBulk: (
+    userIds: string[],
+    role: AccessRole,
+  ) => { granted: number; skipped: number } | "forbidden";
+  updateAccessRole: (
+    email: string,
+    role: AccessRole,
+  ) => "updated" | "unchanged" | "missing" | "protected" | "forbidden";
+  removeAccess: (email: string) => "removed" | "missing" | "protected" | "forbidden";
   addCustomer: (
     details: Pick<Customer, "name" | "domain" | "serviceAccount" | "contactEmail">,
   ) => Customer | null;
@@ -98,6 +115,94 @@ interface Store {
 const WORKSPACE_ID = "c_brio";
 const KEY = "brio-customer-portal-test-v1";
 const Ctx = createContext<Store | null>(null);
+
+const modulePages: CustomerTab[] = [
+  "overview",
+  "directory",
+  "signatures",
+  "delegates",
+  "forwarding",
+  "vacation",
+  "domains",
+  "email-recall",
+  "add-contact",
+  "history",
+];
+const modulePaths: Record<CustomerTab, string> = {
+  overview: "overview",
+  directory: "directory",
+  signatures: "signatures",
+  delegates: "delegates",
+  forwarding: "forwarding",
+  vacation: "vacation",
+  domains: "domains",
+  "email-recall": "email-recall",
+  "add-contact": "shared-contacts",
+  history: "history",
+};
+
+function routeUrl(route: Route): string {
+  if (route.name === "setup") return "#/setup";
+  if (route.name === "users") return "#/users";
+  if (route.name === "template")
+    return `#/signatures/template/${encodeURIComponent(route.templateId)}`;
+  if (route.name === "assign")
+    return `#/signatures/assign${route.templateId ? `/${encodeURIComponent(route.templateId)}` : ""}`;
+  const params = new URLSearchParams();
+  if (route.logId) params.set("log", route.logId);
+  if (route.recallUserId) params.set("user", route.recallUserId);
+  if (route.recallMessageId) params.set("message", route.recallMessageId);
+  const query = params.toString();
+  return `#/${modulePaths[route.tab ?? "overview"]}${query ? `?${query}` : ""}`;
+}
+
+function routeFromUrl(): Route {
+  const [path, query = ""] = window.location.hash.slice(1).split("?");
+  const rawParts = path.split("/").filter(Boolean);
+  const legacy = rawParts[0] === "workspace";
+  const parts = legacy ? rawParts.slice(1) : rawParts;
+  if (parts[0] === "users") return { name: "users" };
+  if (parts[0] === "setup") return { name: "setup" };
+  const decode = (value: string) => {
+    try {
+      return decodeURIComponent(value);
+    } catch {
+      return value;
+    }
+  };
+  if (
+    (parts[0] === "template" || (parts[0] === "signatures" && parts[1] === "template")) &&
+    parts[legacy ? 1 : 2]
+  )
+    return {
+      name: "template",
+      customerId: WORKSPACE_ID,
+      templateId: decode(parts[legacy ? 1 : 2]),
+    };
+  if (parts[0] === "assign" || (parts[0] === "signatures" && parts[1] === "assign"))
+    return {
+      name: "assign",
+      customerId: WORKSPACE_ID,
+      templateId: parts[legacy ? 1 : 2] ? decode(parts[legacy ? 1 : 2]) : undefined,
+    };
+  const tab = legacy
+    ? modulePages.includes(parts[0] as CustomerTab)
+      ? (parts[0] as CustomerTab)
+      : "overview"
+    : (Object.entries(modulePaths).find(([, slug]) => slug === parts[0])?.[0] as
+        | CustomerTab
+        | undefined);
+  if (!tab) return { name: "setup" };
+  const params = new URLSearchParams(query);
+  return {
+    name: "customer",
+    id: WORKSPACE_ID,
+    tab,
+    logId: params.get("log") || undefined,
+    recallUserId: params.get("user") || undefined,
+    recallMessageId: params.get("message") || undefined,
+  };
+}
 
 function scopeSeed(seed: Seed): Seed {
   const workspaceDomain = seed.customers
@@ -128,7 +233,13 @@ function scopeSeed(seed: Seed): Seed {
   };
 }
 
-function load(): { agent: Agent | null; data: Seed | null; accessGrants?: AccessGrant[] } {
+function load(): {
+  agent: Agent | null;
+  data: Seed | null;
+  accessGrants?: AccessGrant[];
+  vacationPlans?: VacationPlan[];
+  forwardingPlans?: ForwardingPlan[];
+} {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) return JSON.parse(raw);
@@ -147,13 +258,43 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [accessGrants, setAccessGrants] = useState<AccessGrant[]>(() =>
     Array.isArray(initial.accessGrants) ? initial.accessGrants : [],
   );
+  const [vacationPlans, setVacationPlans] = useState<VacationPlan[]>(() =>
+    Array.isArray(initial.vacationPlans) ? initial.vacationPlans : [],
+  );
+  const [forwardingPlans, setForwardingPlans] = useState<ForwardingPlan[]>(() =>
+    Array.isArray(initial.forwardingPlans) ? initial.forwardingPlans : [],
+  );
   const [connected, setConnected] = useState(false);
-  const [route, setRoute] = useState<Route>({ name: "setup" });
+  const [route, setRoute] = useState<Route>(routeFromUrl);
   const [toasts, setToasts] = useState<Toast[]>([]);
 
   useEffect(() => {
-    localStorage.setItem(KEY, JSON.stringify({ agent, data: scopeSeed(data), accessGrants }));
-  }, [agent, data, accessGrants]);
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({
+        agent,
+        data: scopeSeed(data),
+        accessGrants,
+        vacationPlans,
+        forwardingPlans,
+      }),
+    );
+  }, [agent, data, accessGrants, vacationPlans, forwardingPlans]);
+
+  const saveVacationPlans = useCallback((plans: VacationPlan[]) => {
+    const userIds = new Set(plans.map((plan) => plan.userId));
+    setVacationPlans((current) => [
+      ...plans,
+      ...current.filter((item) => !userIds.has(item.userId)),
+    ]);
+  }, []);
+
+  const saveForwardingPlan = useCallback((plan: ForwardingPlan) => {
+    setForwardingPlans((current) => [
+      plan,
+      ...current.filter((item) => item.userId !== plan.userId),
+    ]);
+  }, []);
 
   const toast = useCallback((message: string, tone: Toast["tone"] = "success") => {
     const id = Date.now() + Math.random();
@@ -164,19 +305,33 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const navigate = useCallback((r: Route, options?: { preserveScroll?: boolean }) => {
     if (r.name !== "setup" && "customerId" in r && r.customerId !== WORKSPACE_ID) return;
     if (r.name === "customer" && r.id !== WORKSPACE_ID) return;
+    const url = routeUrl(r);
+    if (window.location.hash !== url) window.history.pushState(null, "", url);
     setRoute(r);
-    if (!options?.preserveScroll) document.getElementById("main-scroll")?.scrollTo({ top: 0 });
+    if (!options?.preserveScroll) document.getElementById("main-scroll")?.scrollTo?.({ top: 0 });
+  }, []);
+
+  useEffect(() => {
+    const restoreRoute = () => {
+      setRoute(routeFromUrl());
+      document.getElementById("main-scroll")?.scrollTo?.({ top: 0 });
+    };
+    window.addEventListener("popstate", restoreRoute);
+    window.addEventListener("hashchange", restoreRoute);
+    return () => {
+      window.removeEventListener("popstate", restoreRoute);
+      window.removeEventListener("hashchange", restoreRoute);
+    };
   }, []);
 
   const login = useCallback((a: Agent) => {
     setAgent(a);
-    setRoute({ name: "setup" });
   }, []);
   const logout = useCallback(() => {
     setAgent(null);
     setConnected(false);
-    setRoute({ name: "setup" });
-  }, []);
+    navigate({ name: "setup" });
+  }, [navigate]);
   const ensureFirstSuperAdmin = useCallback(() => {
     if (!agent) return;
     const email = agent.email.toLowerCase();
@@ -214,8 +369,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [agent]);
   const previewWorkspace = useCallback(() => {
     ensureFirstSuperAdmin();
-    setRoute({ name: "customer", id: WORKSPACE_ID });
-  }, [ensureFirstSuperAdmin]);
+    navigate({ name: "customer", id: WORKSPACE_ID, tab: "overview" });
+  }, [ensureFirstSuperAdmin, navigate]);
   const verifyConnection = useCallback(
     async (file: File): Promise<string | null> => {
       try {
@@ -261,13 +416,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
         setConnected(true);
         ensureFirstSuperAdmin();
-        setRoute({ name: "customer", id: WORKSPACE_ID });
+        navigate({ name: "customer", id: WORKSPACE_ID, tab: "overview" });
         return null;
       } catch {
         return "Connection verification is unavailable. No credentials were uploaded. Try again after the secure integration is configured.";
       }
     },
-    [ensureFirstSuperAdmin],
+    [ensureFirstSuperAdmin, navigate],
   );
 
   const addCustomer = useCallback<Store["addCustomer"]>(() => null, []);
@@ -356,6 +511,89 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [agent, accessGrants, data.users],
   );
 
+  const grantAccessBulk = useCallback<Store["grantAccessBulk"]>(
+    (userIds, role) => {
+      if (
+        !agent ||
+        accessGrants.find((grant) => grant.email === agent.email.toLowerCase())?.role !==
+          "super-admin"
+      )
+        return "forbidden";
+      if (!["admin", "super-admin"].includes(role)) return { granted: 0, skipped: userIds.length };
+      const ids = new Set(userIds);
+      const existing = new Set(accessGrants.map((grant) => grant.email));
+      const users = (data.users[WORKSPACE_ID] ?? []).filter(
+        (user) =>
+          ids.has(user.id) && user.status === "active" && !existing.has(user.email.toLowerCase()),
+      );
+      if (users.length) {
+        setAccessGrants((current) => [
+          ...current,
+          ...users.map((user) => ({
+            userId: user.id,
+            email: user.email.toLowerCase(),
+            name: `${user.firstName} ${user.lastName}`,
+            role,
+          })),
+        ]);
+      }
+      return { granted: users.length, skipped: ids.size - users.length };
+    },
+    [agent, accessGrants, data.users],
+  );
+
+  const updateAccessRole = useCallback<Store["updateAccessRole"]>(
+    (email, role) => {
+      const actorEmail = agent?.email.toLowerCase();
+      if (
+        !actorEmail ||
+        accessGrants.find((grant) => grant.email === actorEmail)?.role !== "super-admin"
+      )
+        return "forbidden";
+      const targetEmail = email.toLowerCase();
+      const target = accessGrants.find((grant) => grant.email === targetEmail);
+      if (!target) return "missing";
+      if (targetEmail === actorEmail || !["admin", "super-admin"].includes(role))
+        return "protected";
+      if (target.role === role) return "unchanged";
+      if (
+        target.role === "super-admin" &&
+        !accessGrants.some((grant) => grant.email !== targetEmail && grant.role === "super-admin")
+      )
+        return "protected";
+      setAccessGrants((current) =>
+        current.map((grant) => (grant.email === targetEmail ? { ...grant, role } : grant)),
+      );
+      return "updated";
+    },
+    [agent, accessGrants],
+  );
+
+  const removeAccess = useCallback<Store["removeAccess"]>(
+    (email) => {
+      const actorEmail = agent?.email.toLowerCase();
+      if (
+        !actorEmail ||
+        accessGrants.find((grant) => grant.email === actorEmail)?.role !== "super-admin"
+      )
+        return "forbidden";
+      const targetEmail = email.toLowerCase();
+      const target = accessGrants.find((grant) => grant.email === targetEmail);
+      if (!target) return "missing";
+      if (
+        targetEmail === actorEmail ||
+        (target.role === "super-admin" &&
+          !accessGrants.some(
+            (grant) => grant.email !== targetEmail && grant.role === "super-admin",
+          ))
+      )
+        return "protected";
+      setAccessGrants((current) => current.filter((grant) => grant.email !== targetEmail));
+      return "removed";
+    },
+    [agent, accessGrants],
+  );
+
   const templateActivity = useCallback(
     (
       t: Template,
@@ -436,9 +674,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     clearDemoRecallHistory();
     setData(scopeSeed(buildSeed(agent?.email ?? "admin@brio.co.in")));
     setAccessGrants([]);
+    setVacationPlans([]);
+    setForwardingPlans([]);
     setConnected(false);
-    setRoute({ name: "setup" });
-  }, [agent]);
+    navigate({ name: "setup" });
+  }, [agent, navigate]);
 
   const value = useMemo<Store>(
     () => ({
@@ -450,9 +690,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       logout,
       connected,
       accessGrants,
+      vacationPlans,
+      saveVacationPlans,
+      forwardingPlans,
+      saveForwardingPlan,
       previewWorkspace,
       verifyConnection,
       grantAccess,
+      grantAccessBulk,
+      updateAccessRole,
+      removeAccess,
       addCustomer,
       addExternalContact,
       saveTemplate,
@@ -471,9 +718,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       logout,
       connected,
       accessGrants,
+      vacationPlans,
+      saveVacationPlans,
+      forwardingPlans,
+      saveForwardingPlan,
       previewWorkspace,
       verifyConnection,
       grantAccess,
+      grantAccessBulk,
+      updateAccessRole,
+      removeAccess,
       addCustomer,
       addExternalContact,
       saveTemplate,

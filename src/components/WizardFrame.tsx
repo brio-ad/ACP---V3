@@ -1,19 +1,16 @@
 import type { ReactNode } from "react";
-import { ArrowLeft } from "lucide-react";
 import { Button, cx } from "./ui";
 import { ActionFooter, FooterStep } from "./FormLayout";
 
 export function WizardFrame({
   stepNumber,
-  onBack,
-  onExit,
+  onEdit,
   children,
   footerRight,
   fitTable = false,
 }: {
   stepNumber: number;
-  onBack: () => void;
-  onExit?: () => void;
+  onEdit?: () => void;
   children: ReactNode;
   footerRight: ReactNode;
   fitTable?: boolean;
@@ -24,18 +21,7 @@ export function WizardFrame({
         {children}
       </div>
       <ActionFooter
-        left={
-          <>
-            <Button onClick={onBack} icon={<ArrowLeft className="size-4" aria-hidden />}>
-              Back
-            </Button>
-            {onExit && (
-              <Button variant="ghost" onClick={onExit}>
-                Exit
-              </Button>
-            )}
-          </>
-        }
+        left={<>{onEdit && <Button onClick={onEdit}>Edit assignment</Button>}</>}
         center={<FooterStep number={stepNumber} />}
         right={footerRight}
       />

@@ -1,33 +1,102 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { useEffect } from "react";
 import { StoreProvider, useStore } from "../src/store";
 import { CustomerDetailPage } from "../src/pages/CustomerDetail";
+import { Shell } from "../src/components/Shell";
 
 function Workspace() {
   const { route, navigate } = useStore();
   useEffect(() => {
     navigate({ name: "customer", id: "c_brio" });
   }, [navigate]);
-  return route.name === "customer" ? <CustomerDetailPage id={route.id} tab={route.tab} /> : null;
+  return route.name === "customer" ? (
+    <Shell>
+      <CustomerDetailPage id={route.id} tab={route.tab} />
+    </Shell>
+  ) : null;
 }
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  window.history.replaceState(null, "", "#/");
+});
 afterEach(cleanup);
 
-test("Shared Contacts stays in My Workspace and saves searchable external contacts", async () => {
+test("standalone module navigation filters destinations and restores legacy links", async () => {
+  window.history.replaceState(null, "", "#/workspace/delegates");
+  function RoutedWorkspace() {
+    const { route } = useStore();
+    return route.name === "customer" ? (
+      <Shell>
+        <CustomerDetailPage id={route.id} tab={route.tab} />
+      </Shell>
+    ) : null;
+  }
+  render(
+    <StoreProvider>
+      <RoutedWorkspace />
+    </StoreProvider>,
+  );
+  expect(screen.getByRole("button", { name: "Delegates" }).getAttribute("aria-current")).toBe(
+    "page",
+  );
+  expect(screen.queryByRole("button", { name: "My Workspace" })).toBeNull();
+  expect(
+    within(screen.getByRole("navigation", { name: "Breadcrumb" })).queryByText("My Workspace"),
+  ).toBeNull();
+  for (const label of [
+    "Overview",
+    "Directory",
+    "Signatures",
+    "Delegates",
+    "Forwarding",
+    "Vacation",
+    "Domains",
+    "Email Recall",
+    "Shared Contacts",
+    "History",
+    "User Management",
+  ]) {
+    const button = screen.getByRole("button", { name: label });
+    expect(button.className).toContain("gap-3");
+    expect(button.querySelector("svg")).toBeTruthy();
+  }
+  fireEvent.change(screen.getByRole("searchbox", { name: "Search navigation" }), {
+    target: { value: "history" },
+  });
+  expect(screen.getByRole("button", { name: "History" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Delegates" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "History" }));
+  expect(window.location.hash).toBe("#/history");
+  act(() => {
+    window.history.replaceState(null, "", "#/signatures");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  fireEvent.change(screen.getByRole("searchbox", { name: "Search navigation" }), {
+    target: { value: "" },
+  });
+  expect(screen.getByRole("button", { name: "Signatures" }).getAttribute("aria-current")).toBe(
+    "page",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Collapse navigation" }));
+  expect(screen.getByRole("button", { name: "Expand navigation" })).toBeTruthy();
+});
+
+test("Shared Contacts is standalone and saves searchable external contacts", async () => {
   const view = render(
     <StoreProvider>
       <Workspace />
     </StoreProvider>,
   );
-  fireEvent.click(await screen.findByRole("tab", { name: "Shared Contacts" }));
-  expect(screen.getByRole("tab", { name: "Shared Contacts" }).getAttribute("aria-selected")).toBe(
-    "true",
+  fireEvent.click(await screen.findByRole("button", { name: "Shared Contacts" }));
+  expect(window.location.hash).toBe("#/shared-contacts");
+  expect(screen.getByRole("button", { name: "Shared Contacts" }).getAttribute("aria-current")).toBe(
+    "page",
   );
-  expect(screen.getByText("Directory")).toBeTruthy();
-  expect(screen.getByRole("heading", { name: "Shared Contacts" })).toBeTruthy();
+  expect(screen.queryByText("GWS licences")).toBeNull();
+  expect(screen.getByRole("heading", { name: "Shared Contacts", level: 2 })).toBeTruthy();
   fireEvent.click(screen.getAllByRole("button", { name: "Add shared contact" })[0]);
   const dialog = screen.getByRole("dialog", { name: "Add shared contact" });
   fireEvent.change(within(dialog).getByRole("textbox", { name: /Name/ }), {
@@ -74,6 +143,6 @@ test("Shared Contacts stays in My Workspace and saves searchable external contac
       <Workspace />
     </StoreProvider>,
   );
-  fireEvent.click(await screen.findByRole("tab", { name: "Shared Contacts" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Shared Contacts" }));
   expect(await screen.findByText("Avery Client")).toBeTruthy();
 });

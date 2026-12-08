@@ -1,72 +1,31 @@
-# Email Recall UI specification
+# ACP V3 Workspace navigation specification
 
-## Purpose and scope
+## Existing application
 
-Design and implement the **Email Recall user interface** in the existing ACP React preview. The intended path is **ACP navigation → User Directory → User Details → Sent Emails → Email Details → Recall Confirmation → Processing → Results → Recall History**. This repository is UI only: the work here covers routes, components, visual states, responsive behavior, and a documented API boundary. It does not implement Google Workspace access, a backend, mailbox changes, or durable audit storage.
+ACP V3 is a React 19, TypeScript, Vite and Tailwind frontend. `src/store.tsx` owns local demo data and state-based routes; `src/App.tsx` selects screens; `src/components/Shell.tsx` contains the current top-level sidebar and header. Shared controls and Brio tokens live in `src/components/ui.tsx`, `src/components/ui/` and `src/index.css`. The project uses Radix Dialog and a shadcn-style Sheet and form primitives. User Management has a directory table and local ACP access management.
 
-The preview must never present demo data or simulated recall outcomes as live Workspace results. Any preview data used to inspect the interface must be clearly labeled **Demo preview**. Without a backend response, live actions show a clear service-unavailable state.
+My Workspace currently displays six summary fields above eight horizontal tabs: Signatures, Delegates, Forwarding, Vacation, Domains, Email Recall, Shared Contacts and History. Signatures and Delegates have management flows; Email Recall has directory and user detail screens; Shared Contacts and History have their existing interfaces. Forwarding, Vacation and Domains currently show integration-needed states. These states must be retained, not presented as functioning integrations. Signature template and assignment wizards and recall detail routes remain reachable.
 
-## Existing ACP baseline
+## Navigation and migration
 
-- React 19, TypeScript, Vite, Tailwind CSS. `src/App.tsx` renders routes from `src/store.tsx`; `src/data.ts` contains local preview records.
-- `src/pages/CustomerDetail.tsx` includes Email Recall in the workspace tabs. Keep that tab as the feature entry point and preserve its selected state throughout the flow. See `EMAIL_RECALL_WORKSPACE_PROMPT.md` for the reviewed target layout.
-- `src/pages/EmailRecall.tsx` already sketches the directory, dedicated user page, sent table, details and confirmation dialog, results, and history. `src/emailRecallApi.ts` calls same-origin `/api/email-recall` endpoints. Refine these components rather than building a parallel UI.
-- Reuse ACP's Inter type, Brio yellow primary and semantic status colors, spacing, radii, `Button`, `Card`, `Badge`, `Avatar`, `SearchInput`, `Input`, `Select`, `Modal`, `Tabs`, and `records-table` styles from `src/components/ui.tsx` and `src/index.css`. Do not redesign other ACP screens.
-- This checkout has no API server, secure authentication, Google service account integration, or audit database. The UI should be ready to consume production API responses, while remaining honest about the preview limitation.
+- My Workspace is an expandable top-level group containing Overview followed by all eight existing destinations in the same order and with their exact labels.
+- User Management remains a separate top-level destination with its existing functionality. Help and profile controls remain available.
+- Overview is the default when entering My Workspace. It contains the existing contact, directory, plan, connection, website and address details, alongside company identity and active/suspended user counts. The existing data model does not provide a GWS licence count; show it as unavailable rather than fabricate a number.
+- Each destination retains its current content, controls, state and nested workflows. Summary cards appear only in Overview. The existing local demo and unavailable-service messaging remains honest.
+- Navigation is configuration-driven, searchable, expandable and limited to two levels. Desktop supports a deliberate expanded/collapsed state with labels or tooltips; mobile uses the existing accessible Radix-backed sheet. Active and focus states are clear. Search filters existing destinations without introducing placeholders.
+- Routes are addressable and support browser back/forward, including existing detail and wizard routes. Setup and login gating remain intact.
 
-## Screen requirements
+## Layout and design
 
-### Navigation and directory
+Viewport → collapsible sidebar → flexible main application area → page content. The sidebar changes the space available to the main area instead of covering it. Pages use consistent responsive padding and stretch tables and content containers where appropriate, with internal overflow for genuinely wide data. Preserve reasonable reading widths where useful for forms or text, and image proportions. Reassess page headings, actions, filters and tables at desktop, laptop, tablet and mobile widths.
 
-- Email Recall is reachable from the My Workspace tab. Its active state remains visible on the directory and user details page.
-- Show two views in the feature: **User directory** and **Recall history**. Do not add settings or privilege screens.
-- The directory table shows name, primary email, organizational unit, department when available, and account status. Provide search by name/email and filters for status and organizational unit. Show loading, no results, error/retry, and additional-page states.
-- Search and filters are sent to the API for the entire directory, rather than filtering only rows already loaded. Changing search or filters resets pagination. Additional users are appended from a returned continuation token.
-- Selecting a user opens a **dedicated user details page**, never a drawer or modal. Provide a back control and preserve directory context when returning. The selected user should be represented in a refreshable route when the production app navigation supports URL routing.
-
-### User details and Sent Emails
-
-- At the top show name/avatar, primary email, organizational unit, department, account status, and available useful profile fields such as title and work phone. Use `—` for missing optional values.
-- Below, show **Sent Emails** with an initial page of up to 10 rows, newest first. Table columns: **Subject**, **Date Sent**, **To**, **CC**, **BCC**, **Recipient Type**, **Attachments**, **Action**.
-- Provide search by subject or recipient email, date range, and Internal/External filters. Show Mixed when both recipient types occur. A mixed message may match either type filter. The API owns filtering and returns matching pages; the UI must not imply its results cover the whole mailbox when they are only local rows.
-- **Load 10 More** appends the next API page without duplicate rows. Reset rows and cursor when search/filters change. Show a distinct state when no further page exists.
-- Keep dense recipient cells readable: show the first address plus `+N` for additional recipients; expose full lists in message details. Use ACP's wide-table horizontal scrolling on narrow screens and keep actions keyboard reachable.
-- Selecting a message opens details with subject, sender, date/time, all available To/CC/BCC, safe text preview, and attachment names/indicator. If BCC data is unavailable, show **Unavailable** rather than **None**. Do not render unsafe message HTML.
-
-### Recall confirmation, progress, and results
-
-- **Recall Email** opens a confirmation dialog showing subject, sender, full To/CC/BCC lists, internal/external recipient counts, and the warning: **“Recall is an attempt to move eligible internal mailbox copies to Trash. It cannot be guaranteed for every recipient.”**
-- Require one reason: **Sent in error**, **Incorrect recipients**, **Confidential information**, **Outdated information**, or **Other**. Other requires nonblank text. Disable repeated submission while a request is pending.
-- On an accepted API response, show the operation's processing state and recipient-level progress. Poll the returned operation ID while it is processing. Show final successful, failed, and skipped counts with a reason for each recipient. Labels must reflect returned outcomes; the UI must not infer success from request acceptance.
-- Closing the progress dialog does not lose the operation: it can be reopened from Recall history. A temporary polling error keeps the operation ID available and provides retry. Without a working API, the confirmation action shows a service-unavailable error and no success state.
-
-### Recall history
-
-- Show subject, original sender, initiating admin, date/time, and overall status in a paginated list. **Results** opens reason, counts, and recipient-wise outcomes. The UI reads history from the API and does not claim local browser state is an audit record.
-- Include loading, empty, error/retry, and next-page states. Keep the history view consistent with ACP tables and badges.
-
-## UI data boundary
-
-Keep the existing `/api/email-recall` client contract as the integration seam:
-
-| Endpoint | UI use |
-| --- | --- |
-| `GET /users?limit=100&pageToken=&query=&status=&orgUnit=` | Directory page |
-| `GET /users/:id` | User profile |
-| `GET /users/:id/sent?limit=10&pageToken=&query=&after=&before=&recipientType=` | Sent table page |
-| `GET /users/:id/sent/:messageId` | Message details |
-| `POST /users/:id/sent/:messageId/recalls` with `{ reason }` | Request recall; return operation ID/status |
-| `GET /history/:id` | Processing/final results |
-| `GET /history?limit=20&pageToken=` | Recall history |
-
-Use `WorkspaceUser`, `SentEmail`, `RecallRecord`, and `Page<T>` types from `src/emailRecallApi.ts`, updating them only as needed to represent the screens. Show useful errors for missing service, missing permission, inaccessible mailbox, expired pagination, and rate limiting. Keep credentials and tokens out of browser code. The production service will be responsible for authentication, Google scopes, mailbox matching/trash operations, and durable audit records; those are integration dependencies, not deliverables in this UI project.
+Use the existing Brio tokens: Inter, neutral surfaces, sparse #FFE11E emphasis, 4px spacing, accessible focus and reduced motion. Reuse Tailwind, existing shadcn-style components and Radix primitives. No backend, API, database, authentication or production integration changes.
 
 ## Acceptance criteria
 
-1. The full UI path is navigable from ACP's existing navigation, uses existing ACP design tokens/components, and works at desktop and mobile widths.
-2. Directory, user details, sent table, details, confirmation, progress/results, and history show all requested fields and meaningful loading, empty, error, and pagination states.
-3. Search/filter controls reset and pass correct parameters; initial sent page is 10 rows at most; **Load 10 More** appends returned rows.
-4. Confirmation requires a reason, presents complete recipient information and the warning, and cannot submit twice while pending.
-5. Only API-returned recipient outcomes can be displayed as successful, failed, or skipped. Missing backend responses never appear as a successful recall or persisted history.
-6. Keyboard access, visible focus, dialog labels, table readability, and narrow-screen scrolling are verified manually.
-7. `npx tsc --noEmit` and `npm run build` pass from `ACP-V2/` after UI changes. No real Google credentials are used in this preview.
+1. Overview opens on Workspace entry and shows the available summary without fabricated licence data.
+2. All eight former tabs are reachable and retain their functionality; User Management remains separate and functional.
+3. Search, group expansion, desktop collapse and mobile navigation work by keyboard and pointer; active destination is apparent.
+4. Direct URLs and browser history work for destinations and nested flows without bypassing login or setup.
+5. Content fills the available workspace without overlap or unwanted horizontal page overflow at representative widths.
+6. Existing build, TypeScript and relevant tests pass; affected flows are checked in a browser where available.

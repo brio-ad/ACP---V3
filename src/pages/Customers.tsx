@@ -172,7 +172,7 @@ export function CustomersPage() {
         </form>
 
         {customers.length === 0 ? (
-          <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
             <EmptyState
               icon={<Building2 className="size-5" />}
               title={filtered ? "No customers match" : "No customers yet"}

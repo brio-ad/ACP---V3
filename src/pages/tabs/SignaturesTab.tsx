@@ -18,7 +18,7 @@ export function SignaturesTab({ scope }: { scope: CustomerScope }) {
   const { start, visibleRows, pagination, viewportRef } = useTablePage(list);
 
   return (
-    <Card className="@container flex min-h-min flex-1 flex-col overflow-hidden">
+    <Card className="@container flex min-h-min min-w-0 flex-1 flex-col overflow-hidden">
       <div className="records-toolbar flex shrink-0 flex-wrap items-center justify-between gap-3">
         <RecordsHeading
           title="Signature templates"
@@ -76,7 +76,7 @@ export function SignaturesTab({ scope }: { scope: CustomerScope }) {
                       <p>Edited {relativeTime(template.updatedAt)}</p>
                     </div>
                   </td>
-                  <td className="hidden max-w-md text-brio-muted [overflow-wrap:anywhere] @min-[38rem]:table-cell">
+                  <td className="hidden text-brio-muted [overflow-wrap:anywhere] @min-[38rem]:table-cell">
                     {template.description || "—"}
                   </td>
                   <td className="hidden whitespace-nowrap text-brio-muted @min-[38rem]:table-cell">

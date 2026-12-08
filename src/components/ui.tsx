@@ -437,7 +437,7 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center px-4 py-12 text-center sm:px-6 sm:py-16">
+    <div className="flex flex-1 flex-col items-center justify-center px-4 py-12 text-center sm:px-6 sm:py-16">
       <div className="mb-4 flex size-11 items-center justify-center rounded-brio-panel bg-brio-hover text-brio-muted">
         {icon}
       </div>

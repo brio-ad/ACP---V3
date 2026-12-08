@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "node --test tests/*.test.mjs && vitest run tests/emailRecallUi.test.tsx tests/addContactUi.test.tsx",
+    "test": "node --test tests/*.test.mjs && vitest run tests/emailRecallUi.test.tsx tests/addContactUi.test.tsx tests/vacationUi.test.tsx tests/forwardingUi.test.tsx tests/userManagementUi.test.tsx",
     "preview": "vite preview",
     "format": "oxfmt"
   },

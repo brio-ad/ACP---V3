@@ -49,6 +49,26 @@ export interface RecipientSelection {
   ids: string[];
 }
 
+export type VacationReason = "vacation" | "sick" | "optional-holiday" | "other";
+
+export interface VacationPlan {
+  userId: string;
+  reason: VacationReason;
+  message: string;
+  from: string;
+  to: string;
+  folder: string;
+  updatedAt: string;
+}
+
+export interface ForwardingPlan {
+  userId: string;
+  recipientId: string;
+  from: string;
+  to: string;
+  updatedAt: string;
+}
+
 export interface Template {
   id: string;
   customerId: string;

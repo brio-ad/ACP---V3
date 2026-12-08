@@ -104,7 +104,7 @@ test("user details use a full workspace page and return to the Email Recall tab"
     const [route, setRoute] = useState<Route>({
       name: "customer",
       id: "c_brio",
-      tab: "forwarding",
+      tab: "email-recall",
     });
     mocks.navigate.mockImplementation((next: Route) => setRoute(next));
     if (route.name !== "customer") return null;
@@ -118,12 +118,7 @@ test("user details use a full workspace page and return to the Email Recall tab"
     );
   }
   render(<Workspace />);
-  fireEvent.click(screen.getByRole("tab", { name: "Email Recall" }));
-  const tab = screen.getByRole("tab", { name: "Email Recall" });
-  expect(tab.getAttribute("aria-selected")).toBe("true");
-  expect(tab.getAttribute("aria-controls")).toBe("customer-tab-panel");
-  expect(screen.getByRole("tabpanel").getAttribute("aria-labelledby")).toBe(tab.id);
-  expect(screen.getByText("Directory")).toBeTruthy();
+  expect(screen.queryByText("GWS licences")).toBeNull();
   expect(
     screen.getByRole("heading", { name: "Email Recall" }).closest(".records-toolbar")?.parentElement
       ?.className,
@@ -135,7 +130,7 @@ test("user details use a full workspace page and return to the Email Recall tab"
   expect(screen.queryByText("Directory")).toBeNull();
   expect(await screen.findByRole("heading", { name: "Alex Smith" })).toBeTruthy();
   expect(screen.getByText("alex@example.com")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Back to Email Recall" }).textContent).toBe("");
+  expect(screen.queryByRole("button", { name: "Back to Email Recall" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Refresh" })).toBeNull();
   expect(screen.queryByRole("combobox", { name: "Recipient type" })).toBeNull();
   expect(screen.getByRole("columnheader", { name: "Action" })).toBeTruthy();
@@ -155,12 +150,6 @@ test("user details use a full workspace page and return to the Email Recall tab"
   fireEvent.click(within(details).getAllByRole("button", { name: "Close" })[0]);
   expect(screen.getByRole("heading", { name: "Alex Smith" })).toBeTruthy();
   expect(screen.queryByRole("dialog", { name: "A long message" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Back to Email Recall" }));
-  expect(screen.getByRole("tab", { name: "Email Recall" }).getAttribute("aria-selected")).toBe(
-    "true",
-  );
-  fireEvent.click(screen.getByRole("tab", { name: "Domains" }));
-  expect(screen.getByRole("tab", { name: "Domains" }).getAttribute("aria-selected")).toBe("true");
 });
 
 test("history loads matching operation details from the API", async () => {

@@ -1,25 +1,37 @@
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  Building2,
+  CalendarDays,
   CheckCircle2,
   ChevronDown,
+  ChevronRight,
   CircleHelp,
+  ContactRound,
+  FileSignature,
+  Forward,
+  Globe2,
+  History,
   Info,
+  LayoutDashboard,
   LogOut,
+  MailSearch,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Search,
+  ShieldCheck,
+  UserRoundCheck,
   UsersRound,
   X,
   XCircle,
+  type LucideIcon,
 } from "lucide-react";
-import { useStore } from "../store";
-import { Avatar, Button, CustomerStatusBadge, Field, IconButton, Modal, Textarea, cx } from "./ui";
+import { useStore, type CustomerTab, type Route } from "../store";
+import { Avatar, Button, Field, IconButton, Modal, Textarea, cx } from "./ui";
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "./ui/sheet";
 
 export function Shell({ children }: { children: ReactNode }) {
   const { agent, data, navigate, route, toasts, connected } = useStore();
-  const [hovered, setHovered] = useState(false);
-  const [keyboardFocus, setKeyboardFocus] = useState(false);
-  const collapsed = !hovered && !keyboardFocus;
+  const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [report, setReport] = useState("");
@@ -39,13 +51,53 @@ export function Shell({ children }: { children: ReactNode }) {
   const header = {
     setup: { title: "Workspace setup", description: "Connect your Google Workspace" },
     users: { title: "User Management", description: data.customers[0]?.domain },
-    customer: { title: "My Workspace", description: undefined },
+    customer: {
+      title:
+        route.name === "customer"
+          ? (moduleDestinations.find((destination) => destination.id === (route.tab ?? "overview"))
+              ?.label ?? "Overview")
+          : "Overview",
+      description:
+        route.name === "customer" && (route.tab ?? "overview") === "overview"
+          ? "Workspace information and directory summary."
+          : undefined,
+    },
     template: {
       title: template ? "Edit signature template" : "Create signature template",
       description: template && customer ? template.name + " · " + customer.name : customer?.name,
     },
     assign: { title: "Assign signature", description: customer?.name },
   }[route.name];
+
+  const breadcrumbs: { label: string; route?: Route }[] = [];
+  if (route.name === "setup") {
+    breadcrumbs.push({ label: "Workspace setup" });
+  } else if (route.name === "users") {
+    breadcrumbs.push({ label: "User Management" });
+  } else {
+    const id = customerId ?? "c_brio";
+    if (route.name === "customer") {
+      const tab = route.tab ?? "overview";
+      breadcrumbs.push({
+        label:
+          moduleDestinations.find((destination) => destination.id === tab)?.label ?? "Overview",
+        route: { name: "customer", id, tab },
+      });
+      if (tab === "email-recall" && route.recallUserId) {
+        const user = data.users[id]?.find((entry) => entry.id === route.recallUserId);
+        breadcrumbs.push({
+          label: user ? `${user.firstName} ${user.lastName}`.trim() || user.email : "User details",
+          route: { name: "customer", id, tab, recallUserId: route.recallUserId },
+        });
+        if (route.recallMessageId) breadcrumbs.push({ label: "Message details" });
+      } else if (tab === "history" && route.logId) {
+        breadcrumbs.push({ label: "Activity details" });
+      }
+    } else {
+      breadcrumbs.push({ label: "Signatures", route: { name: "customer", id, tab: "signatures" } });
+      breadcrumbs.push({ label: header.title });
+    }
+  }
 
   const isForm = route.name === "template" || route.name === "assign";
 
@@ -68,6 +120,11 @@ export function Shell({ children }: { children: ReactNode }) {
 
   function openUsers() {
     navigate({ name: "users" });
+    setMobileOpen(false);
+  }
+
+  function openModule(tab: CustomerTab) {
+    navigate({ name: "customer", id: customerId ?? "c_brio", tab });
     setMobileOpen(false);
   }
 
@@ -97,29 +154,34 @@ export function Shell({ children }: { children: ReactNode }) {
   const navigation = {
     onCustomers: openCustomers,
     onUsers: openUsers,
-    onHelp: () => setReportOpen(true),
-    onCustomersPage: route.name === "customer",
+    onModule: openModule,
+    onExpand: () => setCollapsed(false),
+    onToggleCollapsed: () => setCollapsed((value) => !value),
+    onHelp: () => {
+      setMobileOpen(false);
+      setReportOpen(true);
+    },
+    activeTab:
+      route.name === "customer"
+        ? (route.tab ?? "overview")
+        : route.name === "template" || route.name === "assign"
+          ? "signatures"
+          : undefined,
     onUsersPage: route.name === "users",
     workspaceAvailable: connected || route.name !== "setup",
   };
 
   return (
     <div className="flex h-dvh overflow-hidden">
-      <div className="relative z-40 hidden w-16 shrink-0 lg:block">
+      <div
+        className={cx(
+          "hidden shrink-0 transition-[width] duration-220 ease-brio motion-reduce:transition-none lg:block",
+          collapsed ? "w-16" : "w-64",
+        )}
+      >
         <aside
           id="desktop-sidebar"
-          onPointerEnter={(e) => {
-            if (e.pointerType === "mouse") setHovered(true);
-          }}
-          onPointerLeave={() => setHovered(false)}
-          onFocusCapture={(e) => setKeyboardFocus(e.target.matches(":focus-visible"))}
-          onBlurCapture={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget)) setKeyboardFocus(false);
-          }}
-          className={cx(
-            "absolute inset-y-0 left-0 flex flex-col overflow-hidden border-r border-brio-subtle bg-brio-surface transition-[width] duration-220 ease-brio motion-reduce:transition-none",
-            collapsed ? "w-16" : "w-56 shadow-brio-overlay",
-          )}
+          className="flex h-full flex-col overflow-hidden border-r border-brio-subtle bg-brio-surface"
         >
           <SidebarNavigation {...navigation} collapsed={collapsed} />
         </aside>
@@ -156,35 +218,12 @@ export function Shell({ children }: { children: ReactNode }) {
                       </IconButton>
                     </SheetClose>
                   </div>
-                  <SidebarNavigation {...navigation} />
+                  <SidebarNavigation {...navigation} mobile />
                 </SheetContent>
               </Sheet>
             </div>
-            <div className="flex min-h-10 min-w-0 flex-1 flex-col justify-center">
-              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                <div className="flex min-w-0 items-center gap-1">
-                  {route.name === "customer" && <FindWordmark />}
-                  <h1
-                    className="min-w-0 truncate text-base font-semibold leading-6 text-brio-ink"
-                    title={header.title}
-                  >
-                    {header.title}
-                  </h1>
-                </div>
-                {route.name === "customer" && customer && (
-                  <CustomerStatusBadge status={customer.status} />
-                )}
-              </div>
-              {header.description && (
-                <p
-                  className={cx(
-                    "truncate text-xs text-brio-muted",
-                    route.name === "setup" && "hidden sm:block",
-                  )}
-                >
-                  {header.description}
-                </p>
-              )}
+            <div className="flex min-w-0 flex-1 items-center">
+              <FindWordmark />
             </div>
             <WorkspaceProfile />
           </div>
@@ -193,18 +232,41 @@ export function Shell({ children }: { children: ReactNode }) {
           id="main-scroll"
           className="relative min-h-0 min-w-0 flex-1 overflow-y-auto scroll-pb-24"
         >
-          <div
-            className={cx(
-              "@container flex min-h-full min-w-0 flex-col",
-              !isForm && "p-5",
-              (route.name === "setup" ||
-                route.name === "users" ||
-                route.name === "customer" ||
-                route.name === "assign") &&
-                "h-full",
-            )}
-          >
-            {children}
+          <div className="flex min-h-full min-w-0 flex-col">
+            <div className="shrink-0 px-5 pt-6">
+              <nav aria-label="Breadcrumb" className="min-w-0 overflow-x-auto">
+                <ol className="flex min-w-max items-center gap-1.5 text-sm text-brio-muted">
+                  {breadcrumbs.map((crumb, index) => {
+                    const current = index === breadcrumbs.length - 1;
+                    return (
+                      <li key={index} className="flex items-center gap-1">
+                        {index > 0 && (
+                          <ChevronRight className="size-3 shrink-0" aria-hidden="true" />
+                        )}
+                        {current ? (
+                          <span aria-current="page" className="font-medium text-brio-ink">
+                            {crumb.label}
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => crumb.route && navigate(crumb.route)}
+                            className="rounded-sm hover:text-brio-ink hover:underline focus-visible:outline-2 focus-visible:outline-brio-focus"
+                          >
+                            {crumb.label}
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ol>
+              </nav>
+            </div>
+            <div
+              className={cx("@container flex min-h-0 min-w-0 flex-1 flex-col", !isForm && "p-5")}
+            >
+              {children}
+            </div>
           </div>
         </main>
       </div>
@@ -266,61 +328,142 @@ function FindWordmark() {
   );
 }
 
+const moduleDestinations: { id: CustomerTab; label: string; icon: LucideIcon }[] = [
+  { id: "overview", label: "Overview", icon: LayoutDashboard },
+  { id: "directory", label: "Directory", icon: UsersRound },
+  { id: "signatures", label: "Signatures", icon: FileSignature },
+  { id: "delegates", label: "Delegates", icon: UserRoundCheck },
+  { id: "forwarding", label: "Forwarding", icon: Forward },
+  { id: "vacation", label: "Vacation", icon: CalendarDays },
+  { id: "domains", label: "Domains", icon: Globe2 },
+  { id: "email-recall", label: "Email Recall", icon: MailSearch },
+  { id: "add-contact", label: "Shared Contacts", icon: ContactRound },
+  { id: "history", label: "History", icon: History },
+];
+
 function SidebarNavigation({
   collapsed = false,
+  mobile = false,
   onCustomers,
   onUsers,
+  onModule,
+  onExpand,
+  onToggleCollapsed,
   onHelp,
-  onCustomersPage,
   onUsersPage,
+  activeTab,
   workspaceAvailable,
 }: {
   collapsed?: boolean;
+  mobile?: boolean;
   onCustomers: () => void;
   onUsers: () => void;
+  onModule: (tab: CustomerTab) => void;
+  onExpand: () => void;
+  onToggleCollapsed: () => void;
   onHelp: () => void;
-  onCustomersPage: boolean;
   onUsersPage: boolean;
+  activeTab?: CustomerTab;
   workspaceAvailable: boolean;
 }) {
+  const [query, setQuery] = useState("");
+  const term = query.trim().toLowerCase();
+  const destinations = moduleDestinations.filter(
+    (destination) => !term || destination.label.toLowerCase().includes(term),
+  );
+  const showUsers = !term || "user management".includes(term);
   const item =
     "flex h-10 w-full items-center gap-3 rounded-brio-control px-3 text-left text-sm font-medium text-brio-ink hover:bg-brio-hover focus-visible:outline-2 focus-visible:outline-brio-focus disabled:cursor-not-allowed disabled:opacity-50";
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <button
-        type="button"
-        aria-label="Brio ACP home"
-        title="Brio ACP home"
-        onClick={onCustomers}
-        className="hidden h-16 w-full shrink-0 items-center gap-3 border-b border-brio-subtle px-4 text-left hover:bg-brio-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brio-focus lg:flex"
+      {!mobile && (
+        <div className="flex h-16 shrink-0 items-center border-b border-brio-subtle px-3">
+          {!collapsed && (
+            <button
+              type="button"
+              onClick={onCustomers}
+              className="flex min-w-0 flex-1 items-center gap-3 rounded-brio-control px-1 text-left font-semibold focus-visible:outline-2 focus-visible:outline-brio-focus"
+            >
+              <img src="/brio-mark.png" alt="" className="size-8 shrink-0" />
+              <span className="truncate">Brio ACP</span>
+            </button>
+          )}
+          <button
+            type="button"
+            title={collapsed ? "Expand navigation" : "Collapse navigation"}
+            aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}
+            aria-expanded={!collapsed}
+            onClick={onToggleCollapsed}
+            className="flex size-10 shrink-0 items-center justify-center rounded-brio-control hover:bg-brio-hover focus-visible:outline-2 focus-visible:outline-brio-focus"
+          >
+            {collapsed ? (
+              <PanelLeftOpen className="size-4" />
+            ) : (
+              <PanelLeftClose className="size-4" />
+            )}
+          </button>
+        </div>
+      )}
+      <nav
+        aria-label="Main navigation"
+        className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3"
       >
-        <img src="/brio-mark.png" alt="" className="size-8 shrink-0" />
-        <span className={cx("whitespace-nowrap font-semibold", collapsed && "sr-only")}>
-          Brio ACP
-        </span>
-      </button>
-      <nav aria-label="Main navigation" className="flex flex-col gap-2 p-3">
-        <button
-          type="button"
-          title="My Workspace"
-          aria-current={onCustomersPage ? "page" : undefined}
-          className={cx(item, onCustomersPage && "bg-brio-primary/15")}
-          onClick={onCustomers}
-        >
-          <Building2 className="size-4 shrink-0" aria-hidden />
-          <span className={collapsed ? "sr-only" : undefined}>My Workspace</span>
-        </button>
-        <button
-          type="button"
-          title="User Management"
-          aria-current={onUsersPage ? "page" : undefined}
-          className={cx(item, onUsersPage && "bg-brio-primary/15")}
-          onClick={onUsers}
-          disabled={!workspaceAvailable}
-        >
-          <UsersRound className="size-4 shrink-0" aria-hidden />
-          <span className={collapsed ? "sr-only" : undefined}>User Management</span>
-        </button>
+        {collapsed ? (
+          <button
+            type="button"
+            className={item}
+            title="Search navigation"
+            aria-label="Search navigation"
+            onClick={onExpand}
+          >
+            <Search className="size-4 shrink-0" />
+          </button>
+        ) : (
+          <div className="relative mb-2">
+            <Search
+              className="pointer-events-none absolute top-3 left-3 size-4 text-brio-muted"
+              aria-hidden
+            />
+            <input
+              type="search"
+              aria-label="Search navigation"
+              placeholder="Search navigation"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              className="h-10 w-full rounded-brio-control border border-brio-border bg-brio-surface pr-3 pl-9 text-sm outline-none placeholder:text-brio-muted focus-visible:outline-2 focus-visible:outline-brio-focus"
+            />
+          </div>
+        )}
+        {destinations.map((destination) => (
+          <button
+            key={destination.id}
+            type="button"
+            title={destination.label}
+            aria-current={activeTab === destination.id ? "page" : undefined}
+            onClick={() => onModule(destination.id)}
+            className={cx(item, activeTab === destination.id && "bg-brio-primary/15 font-semibold")}
+            disabled={!workspaceAvailable}
+          >
+            <destination.icon className="size-4 shrink-0" aria-hidden />
+            <span className={collapsed ? "sr-only" : undefined}>{destination.label}</span>
+          </button>
+        ))}
+        {showUsers && (
+          <button
+            type="button"
+            title="User Management"
+            aria-current={onUsersPage ? "page" : undefined}
+            className={cx(item, onUsersPage && "bg-brio-primary/15 font-semibold")}
+            onClick={onUsers}
+            disabled={!workspaceAvailable}
+          >
+            <ShieldCheck className="size-4 shrink-0" aria-hidden />
+            <span className={collapsed ? "sr-only" : undefined}>User Management</span>
+          </button>
+        )}
+        {!collapsed && !destinations.length && !showUsers && (
+          <p className="px-3 py-2 text-sm text-brio-muted">No matching destinations.</p>
+        )}
       </nav>
       <div className="mt-auto border-t border-brio-subtle p-3">
         <button type="button" title="Help and issue reporting" className={item} onClick={onHelp}>

@@ -3,7 +3,17 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Users } from "lucide-react";
 import { fullName, type DirectoryUser, type RecipientSelection } from "../data";
 import { TablePagination, useTablePage } from "./TablePagination";
-import { Avatar, Badge, Button, Card, Checkbox, EmptyState, ToolbarSearchInput, Select, cx } from "./ui";
+import {
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  Checkbox,
+  EmptyState,
+  ToolbarSearchInput,
+  Select,
+  cx,
+} from "./ui";
 
 export interface Filters {
   department: string;
@@ -22,8 +32,11 @@ export function UserTable({
   users,
   selection,
   onSelectionChange,
+  singleSelection = false,
+  showAlphabetFilter = false,
   toolbarActions,
   toolbarHeading,
+  selectionBarClassName,
   filterAction,
   showOrgUnitFilter = true,
   showOrgUnitColumn = true,
@@ -31,6 +44,8 @@ export function UserTable({
   heading,
   embedded = false,
   tableLabel,
+  searchLabel = "Search directory users",
+  paginationLabel = "Directory pagination",
   emptyTitle = "Directory unavailable",
   emptyDescription = "No users are available for this customer.",
   extraColumns = [],
@@ -40,8 +55,11 @@ export function UserTable({
   users: DirectoryUser[];
   selection?: RecipientSelection;
   onSelectionChange?: (s: RecipientSelection) => void;
+  singleSelection?: boolean;
+  showAlphabetFilter?: boolean;
   toolbarActions?: ReactNode;
   toolbarHeading?: ReactNode;
+  selectionBarClassName?: string;
   filterAction?: ReactNode;
   showOrgUnitFilter?: boolean;
   showOrgUnitColumn?: boolean;
@@ -49,6 +67,8 @@ export function UserTable({
   heading?: ReactNode;
   embedded?: boolean;
   tableLabel?: string;
+  searchLabel?: string;
+  paginationLabel?: string;
   emptyTitle?: string;
   emptyDescription?: string;
   extraColumns?: ExtraColumn[];
@@ -56,6 +76,7 @@ export function UserTable({
   banner?: ReactNode;
 }) {
   const [query, setQuery] = useState("");
+  const [initial, setInitial] = useState("");
   const [filters, setFilters] = useState<Filters>(EMPTY);
 
   const filtered = useMemo(() => {
@@ -63,15 +84,19 @@ export function UserTable({
     return users.filter(
       (u) =>
         (!q || `${fullName(u)} ${u.email} ${u.title}`.toLowerCase().includes(q)) &&
+        (!initial ||
+          (initial === "0-9"
+            ? /^[0-9]/.test(fullName(u))
+            : fullName(u).toUpperCase().startsWith(initial))) &&
         (!filters.department || u.department === filters.department) &&
         (!filters.orgUnit || u.orgUnit === filters.orgUnit) &&
         (!filters.status || u.status === filters.status),
     );
-  }, [users, query, filters]);
+  }, [users, query, initial, filters]);
 
   const { visibleRows: rows, pagination, resetPage, viewportRef } = useTablePage(filtered);
   const hasFilters = Object.values(filters).some(Boolean);
-  const narrowed = Boolean(query.trim()) || hasFilters;
+  const narrowed = Boolean(query.trim() || initial) || hasFilters;
 
   const selectable = Boolean(selection && onSelectionChange);
   const ids = useMemo(() => new Set(selection?.ids), [selection?.ids]);
@@ -103,6 +128,15 @@ export function UserTable({
     }
   }
 
+  function toggleOne(id: string) {
+    if (!onSelectionChange) return;
+    if (singleSelection) {
+      onSelectionChange({ all: false, ids: checked(id) ? [] : [id] });
+      return;
+    }
+    setMany([id], !checked(id));
+  }
+
   function updateFilter(key: keyof Filters, value: string) {
     setFilters((previous) => ({ ...previous, [key]: value }));
     resetPage();
@@ -115,7 +149,7 @@ export function UserTable({
         {toolbarHeading && <div className="w-full min-w-0">{toolbarHeading}</div>}
         <ToolbarSearchInput
           value={query}
-          label="Search directory users"
+          label={searchLabel}
           onChange={(event) => {
             setQuery(event.target.value);
             resetPage();
@@ -123,6 +157,25 @@ export function UserTable({
           placeholder="Search by name, email or title"
         />
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3 @min-[52rem]:flex-none">
+          {showAlphabetFilter && (
+            <Select
+              aria-label="Filter by initial"
+              value={initial}
+              onChange={(event) => {
+                setInitial(event.target.value);
+                resetPage();
+              }}
+              className="min-w-0 flex-1 basis-28 @min-[52rem]:w-32 @min-[52rem]:flex-none"
+            >
+              <option value="">All initials</option>
+              {"ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map((letter) => (
+                <option key={letter} value={letter}>
+                  {letter}
+                </option>
+              ))}
+              <option value="0-9">0–9</option>
+            </Select>
+          )}
           <FilterSelect
             label="Department"
             allLabel="All departments"
@@ -151,6 +204,7 @@ export function UserTable({
               variant="ghost"
               onClick={() => {
                 setQuery("");
+                setInitial("");
                 setFilters(EMPTY);
                 resetPage();
               }}
@@ -162,7 +216,12 @@ export function UserTable({
         {filterAction && <div className="ml-auto shrink-0">{filterAction}</div>}
       </div>
       {(heading || toolbarActions) && (
-        <div className="flex shrink-0 flex-wrap items-center gap-3 px-5 py-3">
+        <div
+          className={cx(
+            "flex shrink-0 flex-wrap items-center gap-3 px-5 py-3",
+            selectionBarClassName,
+          )}
+        >
           {heading && <div className="min-w-0 flex-1 basis-64">{heading}</div>}
           {toolbarActions && (
             <div className="ml-auto flex flex-wrap items-center gap-2">{toolbarActions}</div>
@@ -175,21 +234,26 @@ export function UserTable({
         <RecordsViewport
           ref={viewportRef}
           fill={!selectable || !limitSelectionTableHeight}
-          className={selectable && limitSelectionTableHeight ? "max-h-[min(38dvh,24rem)]" : undefined}
+          className={
+            selectable && limitSelectionTableHeight ? "max-h-[min(38dvh,24rem)]" : undefined
+          }
         >
           <RecordsTable
             aria-label={tableLabel ?? (selectable ? "Signature recipients" : "Workspace directory")}
+            className="border-collapse"
           >
             <thead>
               <tr>
                 {selectable && (
-                  <th className="w-12">
-                    <Checkbox
-                      label={narrowed ? "Select all matching users" : "Select entire directory"}
-                      checked={allVisible}
-                      indeterminate={!allVisible && visibleSelected > 0}
-                      onChange={toggleHeader}
-                    />
+                  <th scope="col" className="w-14">
+                    {!singleSelection && (
+                      <Checkbox
+                        label={narrowed ? "Select all matching users" : "Select entire directory"}
+                        checked={allVisible}
+                        indeterminate={!allVisible && visibleSelected > 0}
+                        onChange={toggleHeader}
+                      />
+                    )}
                   </th>
                 )}
                 <th scope="col">User</th>
@@ -204,7 +268,11 @@ export function UserTable({
                   </th>
                 ))}
                 <th className="pr-4 font-medium">Status</th>
-                {rowAction && <th className="w-px pr-3" />}
+                {rowAction && (
+                  <th scope="col" className="w-px pr-3 text-right">
+                    Actions
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -213,7 +281,7 @@ export function UserTable({
                 return (
                   <tr
                     key={u.id}
-                    onClick={selectable ? () => setMany([u.id], !on) : undefined}
+                    onClick={selectable ? () => toggleOne(u.id) : undefined}
                     className={cx(
                       "transition-colors",
                       selectable && "cursor-pointer",
@@ -221,11 +289,11 @@ export function UserTable({
                     )}
                   >
                     {selectable && (
-                      <td className="pl-4">
+                      <td onClick={(event) => event.stopPropagation()}>
                         <Checkbox
                           label={"Select " + fullName(u)}
                           checked={on}
-                          onChange={() => setMany([u.id], !on)}
+                          onChange={() => toggleOne(u.id)}
                         />
                       </td>
                     )}
@@ -295,7 +363,7 @@ export function UserTable({
           description={users.length ? "Try another search or clear the filters." : emptyDescription}
         />
       )}
-      <TablePagination label="Directory pagination" noun="user" {...pagination} />
+      <TablePagination label={paginationLabel} noun="user" {...pagination} />
     </Container>
   );
 }

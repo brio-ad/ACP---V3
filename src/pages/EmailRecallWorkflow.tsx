@@ -321,7 +321,7 @@ export function EmailRecallWorkflow({
                   : close
               }
             >
-              {stage === "confirm" ? "Back" : "Close"}
+              {stage === "confirm" ? "Edit details" : "Close"}
             </Button>
             {stage === "details" ? (
               <Button variant="danger" onClick={() => setStage("confirm")}>

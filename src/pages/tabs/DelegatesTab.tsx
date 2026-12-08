@@ -95,8 +95,8 @@ export function DelegatesTab({ scope }: { scope: CustomerScope }) {
   }
 
   return (
-    <div className="flex min-h-min flex-1 flex-col">
-      <Card className="@container flex min-h-min flex-1 flex-col overflow-hidden">
+    <div className="flex min-h-min min-w-0 flex-1 flex-col">
+      <Card className="@container flex min-h-min min-w-0 flex-1 flex-col overflow-hidden">
         <div className="records-toolbar shrink-0">
           <RecordsHeading
             title="Mailbox delegates"

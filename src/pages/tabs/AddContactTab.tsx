@@ -40,7 +40,7 @@ export function AddContactTab({ scope }: { scope: CustomerScope }) {
     if (result !== "added") {
       setError(
         result === "directory"
-          ? "This email belongs to the workspace directory. Find this person in User Management."
+          ? "This email belongs to the workspace directory. Find this person in Directory."
           : result === "duplicate"
             ? "A shared contact with this email or mobile number already exists."
             : "Enter a name, an optional valid external email, and a mobile number with 7–15 digits.",
@@ -59,7 +59,7 @@ export function AddContactTab({ scope }: { scope: CustomerScope }) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <RecordsHeading
               title="Shared Contacts"
-              description="Keep client points of contact here. Directory users are available in User Management."
+              description="Keep client points of contact here. Directory users are available in Directory."
             />
             <Button variant="primary" icon={<Plus className="size-4" />} onClick={showForm}>
               Add shared contact
@@ -134,7 +134,9 @@ export function AddContactTab({ scope }: { scope: CustomerScope }) {
                 : "Add a client point of contact to keep their mobile number close at hand."
             }
             action={
-              !externalContacts.length ? <Button onClick={showForm}>Add shared contact</Button> : undefined
+              !externalContacts.length ? (
+                <Button onClick={showForm}>Add shared contact</Button>
+              ) : undefined
             }
           />
         )}

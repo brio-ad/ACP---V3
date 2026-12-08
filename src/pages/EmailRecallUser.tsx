@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, ChevronRight, Paperclip } from "lucide-react";
+import { ChevronRight, Paperclip } from "lucide-react";
 import { type SentEmail, type WorkspaceUser } from "../emailRecallApi";
 import { useEmailRecallClient } from "../emailRecallDemo";
 import { useStore } from "../store";
-import { Button, Card, IconButton, Input, Modal, SearchInput } from "../components/ui";
+import { Button, Card, Input, Modal, SearchInput } from "../components/ui";
 import { EmailRecallWorkflow } from "./EmailRecallWorkflow";
 import { RecordsTable, RecordsViewport } from "../components/RecordsTable";
 import { TablePagination } from "../components/TablePagination";
@@ -74,7 +74,7 @@ export function EmailRecallUser({
   const [query, setQuery] = useState("");
   const [sentDate, setSentDate] = useState("");
   const [selectedEmail, setSelectedEmail] = useState<SentEmail | null>(null);
-  const [detailTarget, setDetailTarget] = useState<SentEmail | null>(null);
+  const [detailId, setDetailId] = useState<string | undefined>(messageId);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState("");
   const detailRequest = useRef(0);
@@ -193,7 +193,8 @@ export function EmailRecallUser({
     viewportRef.current?.scrollTo?.({ top: 0 });
   }
 
-  async function openEmail(email: SentEmail) {
+  function openEmail(email: SentEmail) {
+    setDetailId(email.id);
     navigate(
       {
         name: "customer",
@@ -204,20 +205,34 @@ export function EmailRecallUser({
       },
       { preserveScroll: true },
     );
+  }
+
+  const [detailRetry, setDetailRetry] = useState(0);
+  useEffect(() => setDetailId(messageId), [messageId]);
+  useEffect(() => {
     const requestId = ++detailRequest.current;
-    setDetailTarget(email);
     setSelectedEmail(null);
     setDetailError("");
-    setDetailLoading(true);
-    try {
-      const fullEmail = await api.email(userId, email.id);
-      if (requestId === detailRequest.current) setSelectedEmail(fullEmail);
-    } catch (error) {
-      if (requestId === detailRequest.current) setDetailError(messageFor(error));
-    } finally {
-      if (requestId === detailRequest.current) setDetailLoading(false);
+    if (!detailId) {
+      setDetailLoading(false);
+      return;
     }
-  }
+    setDetailLoading(true);
+    api
+      .email(userId, detailId)
+      .then((email) => {
+        if (requestId === detailRequest.current) setSelectedEmail(email);
+      })
+      .catch((error) => {
+        if (requestId === detailRequest.current) setDetailError(messageFor(error));
+      })
+      .finally(() => {
+        if (requestId === detailRequest.current) setDetailLoading(false);
+      });
+    return () => {
+      ++detailRequest.current;
+    };
+  }, [api, userId, detailId, detailRetry]);
 
   function closeDetails() {
     navigate(
@@ -225,7 +240,7 @@ export function EmailRecallUser({
       { preserveScroll: true },
     );
     ++detailRequest.current;
-    setDetailTarget(null);
+    setDetailId(undefined);
     setSelectedEmail(null);
     setDetailError("");
     setDetailLoading(false);
@@ -236,17 +251,6 @@ export function EmailRecallUser({
       <Card className="@container flex min-h-min min-w-0 flex-1 flex-col overflow-hidden">
         <div className="records-toolbar">
           <div className="flex items-start gap-3">
-            <IconButton
-              label="Back to Email Recall"
-              onClick={() =>
-                navigate(
-                  { name: "customer", id: workspaceId, tab: "email-recall" },
-                  { preserveScroll: true },
-                )
-              }
-            >
-              <ArrowLeft className="size-4" />
-            </IconButton>
             <div className="min-w-0 flex-1">
               <h2 className="break-words text-base font-semibold text-brio-ink">
                 {user?.name || (profileLoading ? "Loading user…" : "User unavailable")}
@@ -374,22 +378,21 @@ export function EmailRecallUser({
           />
         )}
       </Card>
-      {detailTarget &&
-        (!messageId || detailTarget.id === messageId) &&
+      {detailId &&
         (selectedEmail ? (
           <EmailRecallWorkflow userId={userId} email={selectedEmail} onClose={closeDetails} />
         ) : (
           <Modal
             open
             onClose={closeDetails}
-            title={detailTarget.subject || "(No subject)"}
+            title={emails.find((email) => email.id === detailId)?.subject || "Message details"}
             width="max-w-2xl"
           >
             {detailLoading && <p role="status">Loading message details…</p>}
             {detailError && (
               <ErrorNotice
                 message={`Message details: ${detailError}`}
-                retry={() => void openEmail(detailTarget)}
+                retry={() => setDetailRetry((count) => count + 1)}
               />
             )}
           </Modal>
