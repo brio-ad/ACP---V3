@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Download, FileUp, X } from "lucide-react";
-import { selectedUsers, type DirectoryUser, type RecipientSelection } from "../data";
+import { type DirectoryUser, type RecipientSelection } from "../data";
 import { parseRecipientCsv } from "../recipientCsv";
 import { Button, IconButton } from "./ui";
 import { UserTable } from "./UserTable";
@@ -26,8 +26,6 @@ export function RecipientPicker({
   } | null>(null);
   const [error, setError] = useState("");
   const pickingDelegates = directoryUsers !== undefined;
-  const count = pickingDelegates ? selectedUsers(selection, users).length : 0;
-  const entire = users.length > 0 && count === users.length;
 
   async function importFile(input: File) {
     setError("");
@@ -108,23 +106,13 @@ export function RecipientPicker({
             : undefined
         }
         heading={
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-semibold">
-                {pickingDelegates ? "Eligible delegates" : "Signature recipients"}
-              </h2>
-              <p className="mt-1 text-xs text-brio-muted">
-                Importing a CSV with an email column replaces the current selection.
-              </p>
-            </div>
-            {pickingDelegates && (
-              <p aria-live="polite" aria-atomic="true" className="text-sm text-brio-muted">
-                <strong className="font-semibold tabular-nums text-brio-ink">
-                  {count.toLocaleString()}
-                </strong>{" "}
-                of {users.length.toLocaleString()} selected
-              </p>
-            )}
+          <div>
+            <h2 className="text-sm font-semibold">
+              {pickingDelegates ? "Eligible delegates" : "Signature recipients"}
+            </h2>
+            <p className="mt-1 text-xs text-brio-muted">
+              Importing a CSV with an email column replaces the current selection.
+            </p>
           </div>
         }
         users={users}
@@ -135,15 +123,6 @@ export function RecipientPicker({
         filterAction={pickingDelegates ? undefined : upload}
         toolbarActions={
           <>
-            {pickingDelegates && (
-              <Button
-                variant="ghost"
-                disabled={!users.length || busy}
-                onClick={() => onChange(entire ? { all: false, ids: [] } : { all: true, ids: [] })}
-              >
-                {entire ? "Clear selection" : "Select all eligible users"}
-              </Button>
-            )}
             <IconButton
               label="Download sample CSV"
               disabled={!users.length}

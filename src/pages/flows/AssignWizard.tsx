@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { ArrowRight, ChevronDown, Eye } from "lucide-react";
 import { selectedUsers, signatureResults, type RecipientSelection } from "../../data";
 import { useCustomer, useStore } from "../../store";
+import { directorySelectionSummary } from "../../selectionSummary";
 import { Badge, Button, Card, Field, Input, Select } from "../../components/ui";
 import { SignaturePreview } from "../../components/SignaturePreview";
 import { RecipientPicker } from "../../components/RecipientPicker";
@@ -9,7 +10,7 @@ import { AssignmentChecks, AssignmentSummary, signatureChecks } from "../../comp
 import { BatchModal, type BatchJob } from "../../components/BatchModal";
 import { StepHeading, WizardFrame } from "../../components/WizardFrame";
 
-const timeZone = "Asia/Kolkata";
+const timeZone = "America/New_York";
 
 export function AssignWizard({
   customerId,
@@ -39,8 +40,8 @@ export function AssignWizard({
   const entireDirectorySelected = users.length > 0 && recipientCount === users.length;
   const checks = signatureChecks(customer, template?.html ?? "", recipients, assignments);
   const today = new Intl.DateTimeFormat("sv-SE", { timeZone }).format(new Date());
-  const target = selection.all
-    ? `Entire directory · ${recipients.length} selected${selection.ids.length ? ` (${selection.ids.length} excluded)` : ""}`
+  const target = entireDirectorySelected
+    ? `Entire directory · ${recipients.length} selected`
     : recipients.length === 1
       ? recipients[0].email
       : `${recipients.length} selected users`;
@@ -129,9 +130,7 @@ export function AssignWizard({
         step === 0 ? (
           <>
             <p role="status" className="text-xs text-brio-muted">
-              {entireDirectorySelected
-                ? `Entire directory selected (${recipientCount.toLocaleString()})`
-                : `${recipientCount.toLocaleString()} selected`}
+              {directorySelectionSummary(recipientCount, users.length)}
             </p>
             <Button variant="primary" onClick={() => goTo(step + 1)}>
               Review assignment <ArrowRight className="size-4" aria-hidden />
@@ -208,7 +207,7 @@ export function AssignWizard({
                       onInput={(event) => setEnd(event.currentTarget.value)}
                     />
                   </Field>
-                  <Field label="Daily time (IST)" required>
+                  <Field label="Daily time (ET)" required>
                     <Input
                       required
                       type="time"
@@ -269,7 +268,7 @@ export function AssignWizard({
                   <Badge>{execution === "manual" ? "Manual" : "Scheduled"}</Badge>
                   {execution === "scheduled" && (
                     <p className="mt-2 text-brio-muted">
-                      Daily at {time} IST
+                      Daily at {time} ET
                       <span className="block">
                         {start} to {end}
                       </span>

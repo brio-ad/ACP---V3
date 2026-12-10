@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   CalendarDays,
   CheckCircle2,
@@ -11,7 +11,6 @@ import {
   Globe2,
   History,
   Info,
-  LayoutDashboard,
   LogOut,
   MailSearch,
   Menu,
@@ -30,7 +29,16 @@ import { Avatar, Button, Field, IconButton, Modal, Textarea, cx } from "./ui";
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "./ui/sheet";
 
 export function Shell({ children }: { children: ReactNode }) {
-  const { agent, data, navigate, route, toasts, connected } = useStore();
+  const {
+    agent,
+    data,
+    navigate,
+    route,
+    toasts,
+    setupComplete,
+    onboardingDialog,
+    dismissOnboarding,
+  } = useStore();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
@@ -54,13 +62,10 @@ export function Shell({ children }: { children: ReactNode }) {
     customer: {
       title:
         route.name === "customer"
-          ? (moduleDestinations.find((destination) => destination.id === (route.tab ?? "overview"))
-              ?.label ?? "Overview")
-          : "Overview",
-      description:
-        route.name === "customer" && (route.tab ?? "overview") === "overview"
-          ? "Workspace information and directory summary."
-          : undefined,
+          ? (moduleDestinations.find((destination) => destination.id === (route.tab ?? "directory"))
+              ?.label ?? "Directory")
+          : "Directory",
+      description: undefined,
     },
     template: {
       title: template ? "Edit signature template" : "Create signature template",
@@ -77,10 +82,10 @@ export function Shell({ children }: { children: ReactNode }) {
   } else {
     const id = customerId ?? "c_brio";
     if (route.name === "customer") {
-      const tab = route.tab ?? "overview";
+      const tab = route.tab ?? "directory";
       breadcrumbs.push({
         label:
-          moduleDestinations.find((destination) => destination.id === tab)?.label ?? "Overview",
+          moduleDestinations.find((destination) => destination.id === tab)?.label ?? "Directory",
         route: { name: "customer", id, tab },
       });
       if (tab === "email-recall" && route.recallUserId) {
@@ -113,7 +118,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
   function openCustomers() {
     navigate(
-      connected || route.name !== "setup" ? { name: "customer", id: "c_brio" } : { name: "setup" },
+      setupComplete ? { name: "customer", id: "c_brio", tab: "directory" } : { name: "setup" },
     );
     setMobileOpen(false);
   }
@@ -163,65 +168,69 @@ export function Shell({ children }: { children: ReactNode }) {
     },
     activeTab:
       route.name === "customer"
-        ? (route.tab ?? "overview")
+        ? (route.tab ?? "directory")
         : route.name === "template" || route.name === "assign"
           ? "signatures"
           : undefined,
     onUsersPage: route.name === "users",
-    workspaceAvailable: connected || route.name !== "setup",
+    workspaceAvailable: setupComplete,
   };
 
   return (
     <div className="flex h-dvh overflow-hidden">
-      <div
-        className={cx(
-          "hidden shrink-0 transition-[width] duration-220 ease-brio motion-reduce:transition-none lg:block",
-          collapsed ? "w-16" : "w-64",
-        )}
-      >
-        <aside
-          id="desktop-sidebar"
-          className="flex h-full flex-col overflow-hidden border-r border-brio-subtle bg-brio-surface"
+      {setupComplete && (
+        <div
+          className={cx(
+            "hidden shrink-0 transition-[width] duration-220 ease-brio motion-reduce:transition-none lg:block",
+            collapsed ? "w-16" : "w-64",
+          )}
         >
-          <SidebarNavigation {...navigation} collapsed={collapsed} />
-        </aside>
-      </div>
+          <aside
+            id="desktop-sidebar"
+            className="flex h-full flex-col overflow-hidden border-r border-brio-subtle bg-brio-surface"
+          >
+            <SidebarNavigation {...navigation} collapsed={collapsed} />
+          </aside>
+        </div>
+      )}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="z-30 flex min-h-16 shrink-0 border-b border-brio-subtle bg-brio-surface">
           <div className="flex min-w-0 flex-1 items-stretch gap-3 px-5 py-2">
-            <div className="shrink-0 self-center lg:hidden">
-              <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-                <SheetTrigger asChild>
-                  <IconButton
-                    label="Open navigation"
-                    className="ring-1 ring-inset ring-brio-border"
-                  >
-                    <Menu className="size-4" />
-                  </IconButton>
-                </SheetTrigger>
-                <SheetContent aria-describedby={undefined}>
-                  <div className="flex min-h-16 shrink-0 items-center justify-between gap-2 border-b border-brio-subtle px-4">
-                    <SheetTitle>
-                      <button
-                        type="button"
-                        aria-label="Brio ACP home"
-                        onClick={openCustomers}
-                        className="flex items-center gap-2 rounded-brio-control font-semibold hover:text-brio-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brio-focus"
-                      >
-                        <img src="/brio-mark.png" alt="" className="size-8 shrink-0" />
-                        Brio ACP
-                      </button>
-                    </SheetTitle>
-                    <SheetClose asChild>
-                      <IconButton label="Close navigation">
-                        <X className="size-4" />
-                      </IconButton>
-                    </SheetClose>
-                  </div>
-                  <SidebarNavigation {...navigation} mobile />
-                </SheetContent>
-              </Sheet>
-            </div>
+            {setupComplete && (
+              <div className="shrink-0 self-center lg:hidden">
+                <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+                  <SheetTrigger asChild>
+                    <IconButton
+                      label="Open navigation"
+                      className="ring-1 ring-inset ring-brio-border"
+                    >
+                      <Menu className="size-4" />
+                    </IconButton>
+                  </SheetTrigger>
+                  <SheetContent aria-describedby={undefined}>
+                    <div className="flex min-h-16 shrink-0 items-center justify-between gap-2 border-b border-brio-subtle px-4">
+                      <SheetTitle>
+                        <button
+                          type="button"
+                          aria-label="Brio ACP home"
+                          onClick={openCustomers}
+                          className="flex items-center gap-2 rounded-brio-control font-semibold hover:text-brio-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brio-focus"
+                        >
+                          <img src="/brio-mark.png" alt="" className="size-8 shrink-0" />
+                          Brio ACP
+                        </button>
+                      </SheetTitle>
+                      <SheetClose asChild>
+                        <IconButton label="Close navigation">
+                          <X className="size-4" />
+                        </IconButton>
+                      </SheetClose>
+                    </div>
+                    <SidebarNavigation {...navigation} mobile />
+                  </SheetContent>
+                </Sheet>
+              </div>
+            )}
             <div className="flex min-w-0 flex-1 items-center">
               <FindWordmark />
             </div>
@@ -262,6 +271,25 @@ export function Shell({ children }: { children: ReactNode }) {
                 </ol>
               </nav>
             </div>
+            {(onboardingDialog === "ready-demo" || onboardingDialog === "ready-connected") && (
+              <div
+                role="status"
+                className="mx-5 mt-5 flex items-start gap-3 rounded-brio-panel border border-brio-subtle bg-brio-brand-canvas p-4 text-brio-ink"
+              >
+                <CheckCircle2 className="mt-0.5 size-5 shrink-0" aria-hidden />
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">You’re all set!</p>
+                  <p className="mt-1 text-sm leading-6 text-brio-muted">
+                    {onboardingDialog === "ready-demo"
+                      ? "Your demo workspace is ready. Explore the tools and see how much time you can save."
+                      : "Your workspace is ready. Everything you need for everyday admin tasks is now in one place."}
+                  </p>
+                </div>
+                <IconButton label="Dismiss welcome message" onClick={dismissOnboarding}>
+                  <X className="size-4" aria-hidden />
+                </IconButton>
+              </div>
+            )}
             <div
               className={cx("@container flex min-h-0 min-w-0 flex-1 flex-col", !isForm && "p-5")}
             >
@@ -271,6 +299,21 @@ export function Shell({ children }: { children: ReactNode }) {
         </main>
       </div>
       <Toasts toasts={toasts} />
+      <Modal
+        open={onboardingDialog === "setup" && !setupComplete}
+        onClose={dismissOnboarding}
+        title="Welcome to Brio ACP"
+        footer={
+          <Button variant="primary" onClick={dismissOnboarding}>
+            Start setup
+          </Button>
+        }
+      >
+        <p className="text-sm leading-6 text-brio-muted">
+          Let’s get your workspace ready. Once setup is complete, your admin tools will be here to
+          help you get more done in less time.
+        </p>
+      </Modal>
       <Modal
         open={reportOpen}
         onClose={() => setReportOpen(false)}
@@ -328,9 +371,9 @@ function FindWordmark() {
   );
 }
 
-const moduleDestinations: { id: CustomerTab; label: string; icon: LucideIcon }[] = [
-  { id: "overview", label: "Overview", icon: LayoutDashboard },
+const moduleDestinations: { id: CustomerTab | "users"; label: string; icon: LucideIcon }[] = [
   { id: "directory", label: "Directory", icon: UsersRound },
+  { id: "users", label: "User Management", icon: ShieldCheck },
   { id: "signatures", label: "Signatures", icon: FileSignature },
   { id: "delegates", label: "Delegates", icon: UserRoundCheck },
   { id: "forwarding", label: "Forwarding", icon: Forward },
@@ -371,7 +414,6 @@ function SidebarNavigation({
   const destinations = moduleDestinations.filter(
     (destination) => !term || destination.label.toLowerCase().includes(term),
   );
-  const showUsers = !term || "user management".includes(term);
   const item =
     "flex h-10 w-full items-center gap-3 rounded-brio-control px-3 text-left text-sm font-medium text-brio-ink hover:bg-brio-hover focus-visible:outline-2 focus-visible:outline-brio-focus disabled:cursor-not-allowed disabled:opacity-50";
   return (
@@ -439,29 +481,24 @@ function SidebarNavigation({
             key={destination.id}
             type="button"
             title={destination.label}
-            aria-current={activeTab === destination.id ? "page" : undefined}
-            onClick={() => onModule(destination.id)}
-            className={cx(item, activeTab === destination.id && "bg-brio-primary/15 font-semibold")}
+            aria-current={
+              (destination.id === "users" ? onUsersPage : activeTab === destination.id)
+                ? "page"
+                : undefined
+            }
+            onClick={() => (destination.id === "users" ? onUsers() : onModule(destination.id))}
+            className={cx(
+              item,
+              (destination.id === "users" ? onUsersPage : activeTab === destination.id) &&
+                "bg-brio-primary/15 font-semibold",
+            )}
             disabled={!workspaceAvailable}
           >
             <destination.icon className="size-4 shrink-0" aria-hidden />
             <span className={collapsed ? "sr-only" : undefined}>{destination.label}</span>
           </button>
         ))}
-        {showUsers && (
-          <button
-            type="button"
-            title="User Management"
-            aria-current={onUsersPage ? "page" : undefined}
-            className={cx(item, onUsersPage && "bg-brio-primary/15 font-semibold")}
-            onClick={onUsers}
-            disabled={!workspaceAvailable}
-          >
-            <ShieldCheck className="size-4 shrink-0" aria-hidden />
-            <span className={collapsed ? "sr-only" : undefined}>User Management</span>
-          </button>
-        )}
-        {!collapsed && !destinations.length && !showUsers && (
+        {!collapsed && !destinations.length && (
           <p className="px-3 py-2 text-sm text-brio-muted">No matching destinations.</p>
         )}
       </nav>
@@ -477,25 +514,53 @@ function SidebarNavigation({
 
 function WorkspaceProfile() {
   const { agent, logout, accessGrants } = useStore();
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const signOutRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (!containerRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    return () => document.removeEventListener("pointerdown", closeOnOutsideClick);
+  }, [open]);
+
   if (!agent) return null;
   const role = accessGrants.find((grant) => grant.email === agent.email.toLowerCase())?.role;
   return (
-    <details
-      className="group relative min-w-0 max-w-[48%] shrink-0 self-center"
+    <div
+      ref={containerRef}
+      className="relative min-w-0 max-w-[48%] shrink-0 self-center"
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
       }}
       onKeyDown={(event) => {
-        if (event.key === "Escape" && event.currentTarget.open) {
-          const disclosure = event.currentTarget;
-          disclosure.querySelector("summary")?.focus();
-          disclosure.open = false;
+        if (event.key === "Escape" && open) {
+          event.preventDefault();
+          setOpen(false);
+          triggerRef.current?.focus();
         }
       }}
     >
-      <summary
+      <button
+        ref={triggerRef}
+        type="button"
         aria-label={"Profile for " + agent.name}
-        className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-brio-panel bg-brio-surface px-2 text-brio-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brio-focus sm:px-3 [&::-webkit-details-marker]:hidden"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls="workspace-profile-menu"
+        onClick={() => setOpen((current) => !current)}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown") {
+            event.preventDefault();
+            setOpen(true);
+            requestAnimationFrame(() => signOutRef.current?.focus());
+          }
+        }}
+        className="flex min-h-10 w-full items-center gap-2 rounded-brio-panel bg-brio-surface px-2 text-left text-brio-ink hover:bg-brio-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brio-focus sm:px-3"
       >
         <Avatar name={agent.name} size="sm" tone="neutral" />
         <div className="min-w-0">
@@ -508,22 +573,45 @@ function WorkspaceProfile() {
           </p>
         </div>
         <ChevronDown
-          className="size-4 shrink-0 text-brio-ink group-open:rotate-180 sm:ml-2"
+          className={cx("size-4 shrink-0 text-brio-ink sm:ml-2", open && "rotate-180")}
           aria-hidden
         />
-      </summary>
-      <div className="absolute top-full right-0 z-50 mt-2 min-w-48 rounded-brio-panel border border-brio-subtle bg-brio-surface p-1 shadow-brio-overlay">
-        <p className="px-3 py-2 text-xs text-brio-muted sm:hidden">{agent.email}</p>
-        <Button
-          variant="ghost"
-          className="w-full justify-start"
-          icon={<LogOut className="size-4" />}
-          onClick={logout}
+      </button>
+      {open && (
+        <div
+          id="workspace-profile-menu"
+          role="menu"
+          aria-label="Account"
+          className="absolute top-full right-0 z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-brio-panel border border-brio-subtle bg-brio-surface p-1 shadow-brio-overlay"
         >
-          Logout
-        </Button>
-      </div>
-    </details>
+          <div className="flex items-center gap-3 px-3 py-2.5">
+            <Avatar name={agent.name} size="sm" tone="neutral" />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium text-brio-ink">{agent.name}</p>
+              <p className="truncate text-xs text-brio-muted" title={agent.email}>
+                {agent.email}
+              </p>
+              {role && (
+                <p className="text-xs text-brio-muted">
+                  {role === "super-admin" ? "Super Admin" : "Admin"}
+                </p>
+              )}
+            </div>
+          </div>
+          <div role="separator" className="my-1 border-t border-brio-subtle" />
+          <button
+            ref={signOutRef}
+            type="button"
+            role="menuitem"
+            onClick={logout}
+            className="flex h-9 w-full items-center gap-2 rounded-brio-control px-3 text-left text-sm text-brio-ink hover:bg-brio-hover focus-visible:bg-brio-hover focus-visible:outline-2 focus-visible:outline-brio-focus"
+          >
+            <LogOut className="size-4" aria-hidden />
+            Sign out
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 

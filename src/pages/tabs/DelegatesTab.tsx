@@ -11,6 +11,7 @@ import {
   type RecipientSelection,
 } from "../../data";
 import { useStore, type BatchCommit, type CustomerScope } from "../../store";
+import { directorySelectionSummary } from "../../selectionSummary";
 import { RecipientPicker } from "../../components/RecipientPicker";
 import { TablePagination, useTablePage } from "../../components/TablePagination";
 import { Avatar, Badge, Button, Card, EmptyState, Field, Modal, Select } from "../../components/ui";
@@ -224,8 +225,8 @@ export function DelegatesTab({ scope }: { scope: CustomerScope }) {
         width="max-w-5xl"
         footer={
           <>
-            <span className="mr-auto self-center text-sm text-slate-500" aria-live="polite">
-              {picked.length} selected
+            <span className="self-center pr-2 text-sm text-brio-muted" aria-live="polite">
+              {directorySelectionSummary(picked.length, available.length)}
             </span>
             <Button onClick={() => setAdding(false)}>Cancel</Button>
             <Button variant="primary" disabled={importing || !picked.length} onClick={add}>

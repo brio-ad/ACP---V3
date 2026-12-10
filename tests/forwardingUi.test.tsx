@@ -23,7 +23,7 @@ test("selects a source mailbox and recipient, validates dates, and restores the 
   const setup = screen.getByRole("button", { name: "Set up forwarding" });
   expect(setup.hasAttribute("disabled")).toBe(true);
   fireEvent.change(screen.getByRole("searchbox", { name: "Search directory users" }), {
-    target: { value: "Aisha" },
+    target: { value: "Emily" },
   });
   const table = screen.getByRole("table", { name: "Forwarding directory" });
   fireEvent.click(within(table).getAllByRole("checkbox")[0]);
@@ -37,7 +37,7 @@ test("selects a source mailbox and recipient, validates dates, and restores the 
   expect(within(dialog).getByRole("alert").textContent).toContain("Choose a recipient");
 
   fireEvent.change(within(dialog).getByRole("searchbox", { name: /Find recipient/ }), {
-    target: { value: "Rohan" },
+    target: { value: "Michael" },
   });
   const recipient = within(dialog).getByRole("combobox", {
     name: /Forward to/,
@@ -59,7 +59,7 @@ test("selects a source mailbox and recipient, validates dates, and restores the 
   view.unmount();
   renderForwarding();
   fireEvent.change(screen.getByRole("searchbox", { name: "Search directory users" }), {
-    target: { value: "Aisha" },
+    target: { value: "Emily" },
   });
   fireEvent.click(
     within(screen.getByRole("table", { name: "Forwarding directory" })).getAllByRole("checkbox")[0],

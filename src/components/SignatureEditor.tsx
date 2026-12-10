@@ -551,15 +551,15 @@ function Dropdown({
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => setOpen(!open)}
         className={cx(
-          "inline-flex h-8 items-center rounded-md px-1.5 text-slate-600 transition-colors hover:bg-slate-200/60 hover:text-slate-900",
-          open && "bg-slate-200/60",
+          "inline-flex h-8 items-center rounded-brio-control px-1.5 text-brio-muted transition-colors hover:bg-brio-hover hover:text-brio-ink",
+          open && "bg-brio-hover text-brio-ink",
         )}
       >
         {trigger}
       </button>
       {open && (
         <div
-          className="absolute top-full left-2 z-30 mt-1 min-w-40 max-w-[calc(100%-1rem)] rounded-lg bg-white p-1 shadow-xl ring-1 ring-slate-200"
+          className="absolute top-full left-2 z-30 mt-1 min-w-40 max-w-[calc(100%-1rem)] rounded-brio-panel border border-brio-subtle bg-brio-surface p-1 shadow-brio-overlay"
           onMouseDown={(e) => e.preventDefault()}
         >
           {children(() => setOpen(false))}
@@ -574,7 +574,7 @@ function MenuItem({ onClick, children }: { onClick: () => void; children: ReactN
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center rounded-md px-2.5 py-1.5 text-left text-[13px] text-slate-700 hover:bg-slate-100"
+      className="flex min-h-8 w-full items-center rounded-brio-control px-2.5 py-1.5 text-left text-[13px] text-brio-ink hover:bg-brio-hover focus-visible:bg-brio-hover focus-visible:outline-2 focus-visible:outline-brio-focus"
     >
       {children}
     </button>
@@ -608,7 +608,7 @@ function PromptTool({
       </Tool>
       {open && (
         <div
-          className="absolute top-full right-2 z-30 mt-1 flex w-72 max-w-[calc(100%-1rem)] flex-col gap-2 rounded-xl bg-white p-3 shadow-xl ring-1 ring-slate-200"
+          className="absolute top-full right-2 z-30 mt-1 flex w-72 max-w-[calc(100%-1rem)] flex-col gap-3 rounded-brio-panel border border-brio-subtle bg-brio-surface p-3 shadow-brio-overlay"
           onMouseDown={(e) => e.stopPropagation()}
         >
           {fields.map((f, i) => (

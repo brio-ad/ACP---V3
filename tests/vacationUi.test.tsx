@@ -24,22 +24,24 @@ test("finds one employee, validates the dates, and reopens a saved vacation setu
   expect(setup.hasAttribute("disabled")).toBe(true);
 
   const search = screen.getByRole("searchbox", { name: "Search directory users" });
-  fireEvent.change(search, { target: { value: "Aisha" } });
+  fireEvent.change(search, { target: { value: "Emily" } });
   fireEvent.change(screen.getByRole("combobox", { name: "Filter by initial" }), {
     target: { value: "B" },
   });
   expect(screen.queryByRole("table", { name: "Vacation directory" })).toBeNull();
   fireEvent.change(screen.getByRole("combobox", { name: "Filter by initial" }), {
-    target: { value: "A" },
+    target: { value: "E" },
   });
   const table = screen.getByRole("table", { name: "Vacation directory" });
-  const checkbox = within(table).getAllByRole("checkbox", { name: /Select Aisha/ })[0];
+  const checkbox = within(table).getAllByRole("checkbox", { name: /Select Emily/ })[0];
   fireEvent.click(checkbox);
   expect(checkbox.getAttribute("aria-checked")).toBe("true");
   expect(setup.hasAttribute("disabled")).toBe(false);
 
   fireEvent.click(setup);
   const dialog = screen.getByRole("dialog");
+  expect(dialog.querySelector(".brio-dialog-body")?.getAttribute("data-compact")).toBe("true");
+  expect(within(dialog).queryByText("Applies to")).toBeNull();
   fireEvent.click(within(dialog).getByRole("button", { name: "Save setup" }));
   expect(within(dialog).getByRole("alert").textContent).toContain("Complete the message");
 
@@ -62,11 +64,11 @@ test("finds one employee, validates the dates, and reopens a saved vacation setu
   view.unmount();
   renderVacation();
   fireEvent.change(screen.getByRole("searchbox", { name: "Search directory users" }), {
-    target: { value: "Aisha" },
+    target: { value: "Emily" },
   });
   fireEvent.click(
     within(screen.getByRole("table", { name: "Vacation directory" })).getAllByRole("checkbox", {
-      name: /Select Aisha/,
+      name: /Select Emily/,
     })[0],
   );
   fireEvent.click(screen.getByRole("button", { name: "Set up vacation" }));
@@ -85,17 +87,21 @@ test("applies one vacation setup to selected employees or the entire directory",
   const rows = within(table).getAllByRole("checkbox").slice(1, 3);
   fireEvent.click(rows[0]);
   fireEvent.click(rows[1]);
-  expect(screen.getByText(/employees selected/).textContent).toMatch(/2 of \d+ employees selected/);
-
-  fireEvent.click(screen.getByRole("button", { name: "Select entire directory" }));
-  const count = screen.getByText(/employees selected/).textContent?.match(/(\d+) of (\d+)/);
-  expect(count?.[1]).toBe(count?.[2]);
-  const total = Number(count?.[1]);
+  const partial = screen.getByText(/2 of \d+ selected/).textContent;
+  const total = Number(partial?.match(/2 of (\d+) selected/)?.[1]);
   expect(total).toBeGreaterThan(2);
+
+  expect(screen.queryByRole("button", { name: "Select entire directory" })).toBeNull();
+  const selectAll = within(table).getByRole("checkbox", { name: "Select entire directory" });
+  expect(selectAll.parentElement?.getAttribute("title")).toBe(
+    "Check this box to select the entire directory.",
+  );
+  fireEvent.click(selectAll);
+  expect(screen.getByText("Entire directory selected")).toBeTruthy();
 
   fireEvent.click(screen.getByRole("button", { name: "Set up vacation" }));
   const dialog = screen.getByRole("dialog");
-  expect(dialog.textContent).toContain(`${total} employees`);
+  expect(within(dialog).getByText("Entire directory selected")).toBeTruthy();
   fireEvent.change(within(dialog).getByRole("textbox", { name: /Custom message/ }), {
     target: { value: "I am away." },
   });

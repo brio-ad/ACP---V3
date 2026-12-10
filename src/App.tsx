@@ -45,12 +45,12 @@ function Router() {
 }
 
 function Gate() {
-  const { agent, connected, route } = useStore();
+  const { agent, setupComplete } = useStore();
   if (!agent) return <LoginPage />;
-  if (route.name !== "setup" && !connected) {
+  if (!setupComplete) {
     return (
       <Shell>
-        <Router />
+        <SetupPage />
       </Shell>
     );
   }

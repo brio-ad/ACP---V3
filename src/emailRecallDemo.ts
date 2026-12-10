@@ -50,15 +50,17 @@ function profile(user: DirectoryUser): WorkspaceUser {
 
 function sentMessages(user: DirectoryUser, directory: DirectoryUser[]): SentEmail[] {
   const others = directory.filter((entry) => entry.id !== user.id && entry.status === "active");
+  const domain = user.email.split("@")[1] ?? "brio.example";
+  const internalAddress = `admin@${domain}`;
   return subjects.map((subject, index) => {
-    const internal = others[(index * 3) % others.length]?.email ?? "admin@brio.co.in";
+    const internal = others[(index * 3) % others.length]?.email ?? internalAddress;
     const external = `contact${index + 1}@example.net`;
     const to = index % 3 === 0 ? [internal, external] : index % 3 === 1 ? [internal] : [external];
     const cc =
-      index % 4 === 0 ? [others[(index * 3 + 1) % others.length]?.email ?? "admin@brio.co.in"] : [];
+      index % 4 === 0 ? [others[(index * 3 + 1) % others.length]?.email ?? internalAddress] : [];
     const recipients = [...to, ...cc];
     const internalCount = recipients.filter((address) =>
-      address.toLowerCase().endsWith("@brio.co.in"),
+      address.toLowerCase().endsWith(`@${domain}`),
     ).length;
     return {
       id: `${user.id}:sent:${index + 1}`,
@@ -91,7 +93,26 @@ function readHistory(): RecallRecord[] {
   }
 }
 
+export function migrateDemoRecallHistory(replacements: [string, string][]) {
+  const history = readHistory();
+  if (!history.length) return;
+  const replace = (value: string) =>
+    replacements.reduce((text, [before, after]) => text.split(before).join(after), value);
+  localStorage.setItem(
+    HISTORY_KEY,
+    JSON.stringify(
+      history.map((record) => ({
+        ...record,
+        sender: replace(record.sender),
+        initiatedBy: replace(record.initiatedBy),
+        results: record.results.map((result) => ({ ...result, email: replace(result.email) })),
+      })),
+    ),
+  );
+}
+
 function demoApi(directory: DirectoryUser[], initiatedBy: string): typeof emailRecallApi {
+  const domain = directory[0]?.email.split("@")[1] ?? "brio.example";
   const findUser = (id: string) => directory.find((entry) => entry.id === id);
   const findEmail = (userId: string, messageId: string) => {
     const user = findUser(userId);
@@ -143,10 +164,10 @@ function demoApi(directory: DirectoryUser[], initiatedBy: string): typeof emailR
       if (!email) return missing();
       const results = [...email.to, ...email.cc, ...(email.bcc ?? [])].map((address) => ({
         email: address,
-        status: address.toLowerCase().endsWith("@brio.co.in")
+        status: address.toLowerCase().endsWith(`@${domain}`)
           ? ("successful" as const)
           : ("skipped" as const),
-        detail: address.toLowerCase().endsWith("@brio.co.in")
+        detail: address.toLowerCase().endsWith(`@${domain}`)
           ? "Demo: eligible internal copy moved to Trash."
           : "Demo: external mailboxes cannot be recalled.",
       }));

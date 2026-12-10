@@ -20,6 +20,13 @@ function Workspace() {
 
 beforeEach(() => {
   localStorage.clear();
+  localStorage.setItem(
+    "brio-customer-portal-test-v1",
+    JSON.stringify({
+      agent: { name: "Taylor Brooks", email: "admin@brio.example" },
+      completedSetupFor: "admin@brio.example",
+    }),
+  );
   window.history.replaceState(null, "", "#/");
 });
 afterEach(cleanup);
@@ -46,9 +53,10 @@ test("standalone module navigation filters destinations and restores legacy link
   expect(
     within(screen.getByRole("navigation", { name: "Breadcrumb" })).queryByText("My Workspace"),
   ).toBeNull();
+  expect(screen.queryByRole("button", { name: "Overview" })).toBeNull();
   for (const label of [
-    "Overview",
     "Directory",
+    "User Management",
     "Signatures",
     "Delegates",
     "Forwarding",
@@ -57,12 +65,16 @@ test("standalone module navigation filters destinations and restores legacy link
     "Email Recall",
     "Shared Contacts",
     "History",
-    "User Management",
   ]) {
     const button = screen.getByRole("button", { name: label });
     expect(button.className).toContain("gap-3");
     expect(button.querySelector("svg")).toBeTruthy();
   }
+  const navButtons = within(
+    screen.getByRole("navigation", { name: "Main navigation" }),
+  ).getAllByRole("button");
+  expect(navButtons[0].getAttribute("title")).toBe("Directory");
+  expect(navButtons[1].getAttribute("title")).toBe("User Management");
   fireEvent.change(screen.getByRole("searchbox", { name: "Search navigation" }), {
     target: { value: "history" },
   });
@@ -80,6 +92,13 @@ test("standalone module navigation filters destinations and restores legacy link
   expect(screen.getByRole("button", { name: "Signatures" }).getAttribute("aria-current")).toBe(
     "page",
   );
+  act(() => {
+    window.history.replaceState(null, "", "#/workspace/overview");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  expect(screen.getByRole("button", { name: "Directory" }).getAttribute("aria-current")).toBe(
+    "page",
+  );
   fireEvent.click(screen.getByRole("button", { name: "Collapse navigation" }));
   expect(screen.getByRole("button", { name: "Expand navigation" })).toBeTruthy();
 });
@@ -90,6 +109,8 @@ test("Shared Contacts is standalone and saves searchable external contacts", asy
       <Workspace />
     </StoreProvider>,
   );
+  await screen.findByRole("button", { name: "Directory" });
+  expect(window.location.hash).toBe("#/directory");
   fireEvent.click(await screen.findByRole("button", { name: "Shared Contacts" }));
   expect(window.location.hash).toBe("#/shared-contacts");
   expect(screen.getByRole("button", { name: "Shared Contacts" }).getAttribute("aria-current")).toBe(
@@ -103,10 +124,10 @@ test("Shared Contacts is standalone and saves searchable external contacts", asy
     target: { value: "Avery Client" },
   });
   fireEvent.change(within(dialog).getByRole("textbox", { name: /Work email/ }), {
-    target: { value: "avery@brio.co.in" },
+    target: { value: "avery@brio.example" },
   });
   fireEvent.change(within(dialog).getByRole("textbox", { name: /Mobile number/ }), {
-    target: { value: "+91 98765 43210" },
+    target: { value: "+1 (202) 555-0190" },
   });
   fireEvent.click(within(dialog).getByRole("button", { name: "Add shared contact" }));
   expect(await within(dialog).findByRole("alert")).toHaveProperty(
@@ -119,14 +140,14 @@ test("Shared Contacts is standalone and saves searchable external contacts", asy
   fireEvent.click(within(dialog).getByRole("button", { name: "Add shared contact" }));
   const table = await screen.findByRole("table", { name: "Shared contacts" });
   expect(within(table).getByText("Avery Client")).toBeTruthy();
-  expect(within(table).getByText("+91 98765 43210")).toBeTruthy();
+  expect(within(table).getByText("+1 (202) 555-0190")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Add shared contact" }));
   const phoneOnly = screen.getByRole("dialog", { name: "Add shared contact" });
   fireEvent.change(within(phoneOnly).getByRole("textbox", { name: /Name/ }), {
     target: { value: "Morgan POC" },
   });
   fireEvent.change(within(phoneOnly).getByRole("textbox", { name: /Mobile number/ }), {
-    target: { value: "+91 98765 43211" },
+    target: { value: "+1 (202) 555-0191" },
   });
   fireEvent.click(within(phoneOnly).getByRole("button", { name: "Add shared contact" }));
   expect(await screen.findByText("Morgan POC")).toBeTruthy();

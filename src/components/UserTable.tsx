@@ -249,6 +249,11 @@ export function UserTable({
                     {!singleSelection && (
                       <Checkbox
                         label={narrowed ? "Select all matching users" : "Select entire directory"}
+                        title={
+                          narrowed
+                            ? "Check this box to select all matching users."
+                            : "Check this box to select the entire directory."
+                        }
                         checked={allVisible}
                         indeterminate={!allVisible && visibleSelected > 0}
                         onChange={toggleHeader}

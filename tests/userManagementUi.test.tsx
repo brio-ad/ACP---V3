@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { StoreProvider, useStore } from "../src/store";
+import { buildSeed } from "../src/data";
 import { CustomerDetailPage } from "../src/pages/CustomerDetail";
 import { UserManagementPage } from "../src/pages/UserManagement";
 import { Shell } from "../src/components/Shell";
@@ -13,10 +14,10 @@ function Preview() {
   const { agent, data, route, login, previewWorkspace } = useStore();
   const opened = useRef(false);
   activeEmails = (data.users.c_brio ?? [])
-    .filter((user) => user.status === "active" && user.email !== "admin@brio.co.in")
+    .filter((user) => user.status === "active" && user.email !== "admin@brio.example")
     .map((user) => user.email);
   useEffect(() => {
-    if (!agent) login({ name: "Workspace admin (demo)", email: "admin@brio.co.in" });
+    if (!agent) login({ name: "Taylor Brooks", email: "admin@brio.example" });
     else if (!opened.current) {
       opened.current = true;
       previewWorkspace();
@@ -39,6 +40,67 @@ beforeEach(() => {
   window.history.replaceState(null, "", "#/setup");
 });
 afterEach(cleanup);
+
+test("upgrades saved demo people while preserving access and setup records", () => {
+  const seed = buildSeed("admin@brio.co.in");
+  const oldUser = {
+    ...seed.users.c_brio[0],
+    id: "brio.co.in:1",
+    firstName: "Abdul",
+    lastName: "Haq Adiy",
+    email: "abdul.haq@brio.co.in",
+  };
+  seed.customers[0] = { ...seed.customers[0], domain: "brio.co.in" };
+  seed.users.c_brio = [oldUser];
+  localStorage.setItem(
+    "brio-customer-portal-test-v1",
+    JSON.stringify({
+      agent: { name: "Workspace admin (demo)", email: "admin@brio.co.in" },
+      completedSetupFor: "admin@brio.co.in",
+      data: seed,
+      accessGrants: [
+        { email: oldUser.email, name: "Abdul Haq Adiy", role: "admin", userId: oldUser.id },
+      ],
+      vacationPlans: [{ userId: oldUser.id, reason: "vacation", message: "Away" }],
+    }),
+  );
+  localStorage.setItem(
+    "brio-email-recall-demo-history-v1",
+    JSON.stringify([
+      {
+        id: "recall-old",
+        messageId: "message-old",
+        sender: oldUser.email,
+        initiatedBy: "admin@brio.co.in",
+        results: [{ email: oldUser.email, status: "successful", detail: "Saved" }],
+      },
+    ]),
+  );
+  let snapshot: ReturnType<typeof useStore> | undefined;
+  function Inspect() {
+    snapshot = useStore();
+    return null;
+  }
+  render(
+    <StoreProvider>
+      <Inspect />
+    </StoreProvider>,
+  );
+  expect(snapshot?.agent?.email).toBe("admin@brio.example");
+  expect(snapshot?.data.customers[0].domain).toBe("brio.example");
+  expect(snapshot?.data.users.c_brio[0]).toMatchObject({
+    id: oldUser.id,
+    firstName: "Alex",
+    lastName: "Morgan",
+    email: "alex.morgan@brio.example",
+    location: "New York, NY",
+  });
+  expect(snapshot?.accessGrants[0].email).toBe("alex.morgan@brio.example");
+  expect(snapshot?.vacationPlans[0].userId).toBe(oldUser.id);
+  const recall = JSON.parse(localStorage.getItem("brio-email-recall-demo-history-v1") ?? "[]")[0];
+  expect(recall.sender).toBe("alex.morgan@brio.example");
+  expect(recall.initiatedBy).toBe("admin@brio.example");
+});
 
 test("Workspace directory and User Management grant, edit, and remove ACP access", async () => {
   render(
@@ -66,7 +128,7 @@ test("Workspace directory and User Management grant, edit, and remove ACP access
     activeEmails[0] +
     "\n" +
     activeEmails[1] +
-    "\nadmin@brio.co.in\nmissing@example.com\n" +
+    "\nadmin@brio.example\nmissing@example.com\n" +
     activeEmails[0] +
     "\ninvalid";
   const file = new File([csv], "access.csv", { type: "text/csv" });
@@ -96,7 +158,7 @@ test("Workspace directory and User Management grant, edit, and remove ACP access
   );
 
   const accessTable = screen.getByRole("table", { name: "Users with ACP access" });
-  const ownerRow = within(accessTable).getByText("admin@brio.co.in").closest("tr")!;
+  const ownerRow = within(accessTable).getByText("admin@brio.example").closest("tr")!;
   expect(within(ownerRow).getByRole("button", { name: /Edit access for/ })).toHaveProperty(
     "disabled",
     true,
@@ -118,6 +180,7 @@ test("Workspace directory and User Management grant, edit, and remove ACP access
   const removeRow = within(accessTable).getByText(activeEmails[0]).closest("tr")!;
   fireEvent.click(within(removeRow).getByRole("button", { name: /Remove access for/ }));
   const removeDialog = screen.getByRole("dialog", { name: "Remove ACP access?" });
+  expect(screen.getByText(/4 of \d+ directory users have access/)).toBeTruthy();
   fireEvent.click(within(removeDialog).getByRole("button", { name: "Remove access" }));
   await waitFor(() =>
     expect(screen.getByText(/3 of \d+ directory users have access/)).toBeTruthy(),

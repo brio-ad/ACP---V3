@@ -10,6 +10,7 @@ import {
 import {
   buildSeed,
   customerDirectory,
+  DEMO_ADMIN,
   uid,
   type Agent,
   type Assignment,
@@ -23,10 +24,9 @@ import {
   type Template,
   type VacationPlan,
 } from "./data";
-import { clearDemoRecallHistory } from "./emailRecallDemo";
+import { clearDemoRecallHistory, migrateDemoRecallHistory } from "./emailRecallDemo";
 
 export type CustomerTab =
-  | "overview"
   | "directory"
   | "signatures"
   | "delegates"
@@ -72,6 +72,9 @@ export interface BatchCommit {
 
 interface Store {
   agent: Agent | null;
+  setupComplete: boolean;
+  onboardingDialog: "setup" | "ready-demo" | "ready-connected" | null;
+  dismissOnboarding: () => void;
   data: Seed;
   route: Route;
   navigate: (r: Route, options?: { preserveScroll?: boolean }) => void;
@@ -117,7 +120,6 @@ const KEY = "brio-customer-portal-test-v1";
 const Ctx = createContext<Store | null>(null);
 
 const modulePages: CustomerTab[] = [
-  "overview",
   "directory",
   "signatures",
   "delegates",
@@ -129,7 +131,6 @@ const modulePages: CustomerTab[] = [
   "history",
 ];
 const modulePaths: Record<CustomerTab, string> = {
-  overview: "overview",
   directory: "directory",
   signatures: "signatures",
   delegates: "delegates",
@@ -153,7 +154,7 @@ function routeUrl(route: Route): string {
   if (route.recallUserId) params.set("user", route.recallUserId);
   if (route.recallMessageId) params.set("message", route.recallMessageId);
   const query = params.toString();
-  return `#/${modulePaths[route.tab ?? "overview"]}${query ? `?${query}` : ""}`;
+  return `#/${modulePaths[route.tab ?? "directory"]}${query ? `?${query}` : ""}`;
 }
 
 function routeFromUrl(): Route {
@@ -163,6 +164,8 @@ function routeFromUrl(): Route {
   const parts = legacy ? rawParts.slice(1) : rawParts;
   if (parts[0] === "users") return { name: "users" };
   if (parts[0] === "setup") return { name: "setup" };
+  if (parts[0] === "overview" || (legacy && !parts.length))
+    return { name: "customer", id: WORKSPACE_ID, tab: "directory" };
   const decode = (value: string) => {
     try {
       return decodeURIComponent(value);
@@ -188,7 +191,7 @@ function routeFromUrl(): Route {
   const tab = legacy
     ? modulePages.includes(parts[0] as CustomerTab)
       ? (parts[0] as CustomerTab)
-      : "overview"
+      : "directory"
     : (Object.entries(modulePaths).find(([, slug]) => slug === parts[0])?.[0] as
         | CustomerTab
         | undefined);
@@ -233,16 +236,110 @@ function scopeSeed(seed: Seed): Seed {
   };
 }
 
-function load(): {
+type StoredState = {
   agent: Agent | null;
   data: Seed | null;
   accessGrants?: AccessGrant[];
   vacationPlans?: VacationPlan[];
   forwardingPlans?: ForwardingPlan[];
-} {
+  completedSetupFor?: string | null;
+};
+
+function upgradeLegacyDemo(saved: StoredState): StoredState {
+  if (saved.data?.customers.find((item) => item.id === WORKSPACE_ID)?.domain !== "brio.co.in")
+    return saved;
+
+  const fresh = scopeSeed(buildSeed(DEMO_ADMIN.email));
+  const currentUsers = saved.data.users[WORKSPACE_ID] ?? [];
+  const replacements: [string, string][] = [
+    ["admin@brio.co.in", DEMO_ADMIN.email],
+    ["it@brio.co.in", fresh.customers[0].contactEmail],
+  ];
+  const users = currentUsers.map((user) => {
+    const index = /^brio\.co\.in:(\d+)$/.exec(user.id);
+    const updated = index ? fresh.users[WORKSPACE_ID][Number(index[1]) - 1] : undefined;
+    const next = updated
+      ? { ...updated, id: user.id }
+      : user.email.toLowerCase() === "admin@brio.co.in"
+        ? {
+            ...user,
+            firstName: "Taylor",
+            lastName: "Brooks",
+            email: DEMO_ADMIN.email,
+          }
+        : user;
+    if (next !== user) {
+      replacements.push([
+        `${user.firstName} ${user.lastName}`,
+        `${next.firstName} ${next.lastName}`,
+      ]);
+      replacements.push([user.email, next.email]);
+    }
+    return next;
+  });
+  const replace = (value: string) =>
+    replacements.reduce((text, [before, after]) => text.split(before).join(after), value);
+  const byId = new Map(users.map((user) => [user.id, user]));
+  migrateDemoRecallHistory(replacements);
+  return {
+    ...saved,
+    agent:
+      saved.agent?.email.toLowerCase() === "admin@brio.co.in"
+        ? { ...saved.agent, ...DEMO_ADMIN }
+        : saved.agent,
+    completedSetupFor:
+      saved.completedSetupFor?.toLowerCase() === "admin@brio.co.in"
+        ? DEMO_ADMIN.email
+        : saved.completedSetupFor,
+    accessGrants: saved.accessGrants?.map((grant) => {
+      const user = grant.userId ? byId.get(grant.userId) : undefined;
+      return {
+        ...grant,
+        email: user?.email ?? replace(grant.email),
+        name: user ? `${user.firstName} ${user.lastName}` : replace(grant.name),
+      };
+    }),
+    data: {
+      ...saved.data,
+      customers: saved.data.customers.map((customer) =>
+        customer.id === WORKSPACE_ID
+          ? {
+              ...customer,
+              domain: fresh.customers[0].domain,
+              contactName: fresh.customers[0].contactName,
+              contactEmail: fresh.customers[0].contactEmail,
+              address: fresh.customers[0].address,
+            }
+          : customer,
+      ),
+      users: { ...saved.data.users, [WORKSPACE_ID]: users },
+      templates: saved.data.templates.map((template) => ({
+        ...template,
+        notify: template.notify.map(replace),
+      })),
+      logs: saved.data.logs.map((log) => ({
+        ...log,
+        name: replace(log.name),
+        detail: replace(log.detail),
+        triggeredBy: replace(log.triggeredBy),
+        results: log.results.map((result) => ({
+          ...result,
+          name: replace(result.name),
+          email: replace(result.email),
+          message: replace(result.message),
+        })),
+        notification: log.notification
+          ? { ...log.notification, recipients: log.notification.recipients.map(replace) }
+          : undefined,
+      })),
+    },
+  };
+}
+
+function load(): StoredState {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) return upgradeLegacyDemo(JSON.parse(raw));
   } catch {
     /* ignore corrupt storage */
   }
@@ -253,7 +350,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const initial = useMemo(load, []);
   const [agent, setAgent] = useState<Agent | null>(initial.agent);
   const [data, setData] = useState<Seed>(() =>
-    scopeSeed(initial.data ?? buildSeed("admin@brio.co.in")),
+    scopeSeed(initial.data ?? buildSeed(DEMO_ADMIN.email)),
   );
   const [accessGrants, setAccessGrants] = useState<AccessGrant[]>(() =>
     Array.isArray(initial.accessGrants) ? initial.accessGrants : [],
@@ -265,6 +362,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     Array.isArray(initial.forwardingPlans) ? initial.forwardingPlans : [],
   );
   const [connected, setConnected] = useState(false);
+  const [completedSetupFor, setCompletedSetupFor] = useState<string | null>(
+    initial.completedSetupFor ?? null,
+  );
+  const [onboardingDialog, setOnboardingDialog] = useState<Store["onboardingDialog"]>(null);
+  const setupComplete = Boolean(agent && completedSetupFor === agent.email.toLowerCase());
   const [route, setRoute] = useState<Route>(routeFromUrl);
   const [toasts, setToasts] = useState<Toast[]>([]);
 
@@ -277,9 +379,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         accessGrants,
         vacationPlans,
         forwardingPlans,
+        completedSetupFor,
       }),
     );
-  }, [agent, data, accessGrants, vacationPlans, forwardingPlans]);
+  }, [agent, data, accessGrants, vacationPlans, forwardingPlans, completedSetupFor]);
 
   const saveVacationPlans = useCallback((plans: VacationPlan[]) => {
     const userIds = new Set(plans.map((plan) => plan.userId));
@@ -324,14 +427,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const login = useCallback((a: Agent) => {
-    setAgent(a);
-  }, []);
+  const login = useCallback(
+    (a: Agent) => {
+      setAgent(a);
+      if (completedSetupFor === a.email.toLowerCase()) {
+        navigate({ name: "customer", id: WORKSPACE_ID, tab: "directory" });
+      } else {
+        navigate({ name: "setup" });
+        setOnboardingDialog("setup");
+      }
+    },
+    [completedSetupFor, navigate],
+  );
   const logout = useCallback(() => {
     setAgent(null);
     setConnected(false);
+    setOnboardingDialog(null);
     navigate({ name: "setup" });
   }, [navigate]);
+  const dismissOnboarding = useCallback(() => setOnboardingDialog(null), []);
   const ensureFirstSuperAdmin = useCallback(() => {
     if (!agent) return;
     const email = agent.email.toLowerCase();
@@ -369,8 +483,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [agent]);
   const previewWorkspace = useCallback(() => {
     ensureFirstSuperAdmin();
-    navigate({ name: "customer", id: WORKSPACE_ID, tab: "overview" });
-  }, [ensureFirstSuperAdmin, navigate]);
+    if (agent) setCompletedSetupFor(agent.email.toLowerCase());
+    setOnboardingDialog("ready-demo");
+    navigate({ name: "customer", id: WORKSPACE_ID, tab: "directory" });
+  }, [agent, ensureFirstSuperAdmin, navigate]);
   const verifyConnection = useCallback(
     async (file: File): Promise<string | null> => {
       try {
@@ -416,13 +532,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
         setConnected(true);
         ensureFirstSuperAdmin();
-        navigate({ name: "customer", id: WORKSPACE_ID, tab: "overview" });
+        if (agent) setCompletedSetupFor(agent.email.toLowerCase());
+        setOnboardingDialog("ready-connected");
+        navigate({ name: "customer", id: WORKSPACE_ID, tab: "directory" });
         return null;
       } catch {
         return "Connection verification is unavailable. No credentials were uploaded. Try again after the secure integration is configured.";
       }
     },
-    [ensureFirstSuperAdmin, navigate],
+    [agent, ensureFirstSuperAdmin, navigate],
   );
 
   const addCustomer = useCallback<Store["addCustomer"]>(() => null, []);
@@ -672,11 +790,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const resetDemo = useCallback(() => {
     clearDemoRecallHistory();
-    setData(scopeSeed(buildSeed(agent?.email ?? "admin@brio.co.in")));
+    setData(scopeSeed(buildSeed(agent?.email ?? DEMO_ADMIN.email)));
     setAccessGrants([]);
     setVacationPlans([]);
     setForwardingPlans([]);
     setConnected(false);
+    setCompletedSetupFor(null);
+    setOnboardingDialog(null);
     navigate({ name: "setup" });
   }, [agent, navigate]);
 
@@ -684,7 +804,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     () => ({
       agent,
       data,
-      route,
+      route: agent && !setupComplete ? { name: "setup" } : route,
+      setupComplete,
+      onboardingDialog,
+      dismissOnboarding,
       navigate,
       login,
       logout,
@@ -713,6 +836,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       agent,
       data,
       route,
+      setupComplete,
+      onboardingDialog,
+      dismissOnboarding,
       navigate,
       login,
       logout,

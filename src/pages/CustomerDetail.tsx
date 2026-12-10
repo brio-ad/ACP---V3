@@ -7,14 +7,13 @@ import { HistoryTab } from "./tabs/HistoryTab";
 import { EmailRecallDirectory } from "./EmailRecallDirectory";
 import { EmailRecallUser } from "./EmailRecallUser";
 import { AddContactTab } from "./tabs/AddContactTab";
-import { WorkspaceOverview } from "./WorkspaceOverview";
 import { UserTable } from "../components/UserTable";
 import { VacationTab } from "./tabs/VacationTab";
 import { ForwardingTab } from "./tabs/ForwardingTab";
 
 export function CustomerDetailPage({
   id,
-  tab = "overview",
+  tab = "directory",
   logId,
   recallUserId,
   recallMessageId,
@@ -58,9 +57,7 @@ export function CustomerDetailPage({
 
   return (
     <div className="flex min-h-min min-w-0 flex-1 flex-col">
-      {tab === "overview" ? (
-        <WorkspaceOverview scope={ready} />
-      ) : tab === "directory" ? (
+      {tab === "directory" ? (
         <UserTable
           users={users}
           toolbarHeading={

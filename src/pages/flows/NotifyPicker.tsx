@@ -142,7 +142,7 @@ export function NotifyPicker({
                 id={listId}
                 role="listbox"
                 aria-label="Matching notification recipients"
-                className="absolute bottom-full z-30 mb-1 max-h-48 w-full min-w-0 overflow-auto rounded-brio-control border border-brio-border bg-brio-surface p-1 shadow-brio-overlay"
+                className="absolute bottom-full z-30 mb-1 max-h-48 w-full min-w-0 overflow-auto rounded-brio-panel border border-brio-subtle bg-brio-surface p-1 shadow-brio-overlay"
               >
                 {matches.map(([email, { label }], index) => (
                   <li
