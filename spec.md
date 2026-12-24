@@ -1,6 +1,6 @@
-# ACP V3 Workspace navigation specification
+# ACP V3 specification
 
-## Existing application
+## Workspace navigation (existing)
 
 ACP V3 is a React 19, TypeScript, Vite and Tailwind frontend. `src/store.tsx` owns local demo data and state-based routes; `src/App.tsx` selects screens; `src/components/Shell.tsx` contains the current top-level sidebar and header. Shared controls and Brio tokens live in `src/components/ui.tsx`, `src/components/ui/` and `src/index.css`. The project uses Radix Dialog and a shadcn-style Sheet and form primitives. User Management has a directory table and local ACP access management.
 
@@ -29,3 +29,9 @@ Use the existing Brio tokens: Inter, neutral surfaces, sparse #FFE11E emphasis, 
 4. Direct URLs and browser history work for destinations and nested flows without bypassing login or setup.
 5. Content fills the available workspace without overlap or unwanted horizontal page overflow at representative widths.
 6. Existing build, TypeScript and relevant tests pass; affected flows are checked in a browser where available.
+
+## Group & Space Rules
+
+Directory → Onboard employee collects first name, last name, work email, department and role. The department selects a matching template automatically. Active rules and the template supply the editable membership preview. Creating the profile saves the final memberships in the local Directory and Activity History. No Workspace changes are made.
+
+Use Directory → Onboard employee to create employees and #/groups-and-spaces/rules to create, edit, pause and delete rules. Rule changes apply to future profiles. Live provisioning requires a verified backend and Workspace targets.

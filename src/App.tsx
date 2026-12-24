@@ -6,6 +6,8 @@ import { UserManagementPage } from "./pages/UserManagement";
 import { CustomerDetailPage } from "./pages/CustomerDetail";
 import { TemplateWizard } from "./pages/flows/TemplateWizard";
 import { AssignWizard } from "./pages/flows/AssignWizard";
+import { GroupsRulesTab } from "./pages/tabs/GroupsRulesTab";
+import { DepartmentEditor } from "./pages/TeamTemplateEditor";
 
 function Router() {
   const { route } = useStore();
@@ -14,6 +16,12 @@ function Router() {
       return <SetupPage />;
     case "users":
       return <UserManagementPage />;
+    case "groups-rules":
+      return <GroupsRulesTab />;
+    case "department-editor":
+      return (
+        <DepartmentEditor key={route.departmentId ?? "new"} departmentId={route.departmentId} />
+      );
     case "customer":
       return (
         <CustomerDetailPage

@@ -1,6 +1,11 @@
 export type UserStatus = "active" | "suspended";
 
 export interface DirectoryUser {
+  team?: string;
+  tags?: string[];
+  employmentType?: string;
+  groupIds?: string[];
+  spaceIds?: string[];
   id: string;
   firstName: string;
   lastName: string;
@@ -88,16 +93,34 @@ export interface LogResult {
   email: string;
   status: ResultStatus;
   message: string;
+  /** Present for employee onboarding results. */
+  targetType?: "group" | "space";
 }
 
-export type BatchKind = "signature" | "delegation";
+export type BatchKind = "signature" | "delegation" | "onboarding";
 export type ActivityAction =
   | "template-created"
   | "template-updated"
   | "template-deleted"
   | "signature-assigned"
   | "delegate-added"
-  | "delegate-removed";
+  | "delegate-removed"
+  | "onboarding-completed";
+
+/** Employee snapshot saved with an onboarding run. */
+export interface OnboardingLogMeta {
+  employeeId: string;
+  employeeName: string;
+  employeeEmail: string;
+  employeeTitle: string;
+  employeeDepartment: string;
+  employeeTeam?: string;
+  templateName?: string;
+  employeeTags?: string[];
+  employeeLocation: string;
+  employeeEmploymentType: string;
+  matchedRuleNames: string[];
+}
 
 export interface DeploymentNotification {
   recipients: string[];
@@ -118,6 +141,8 @@ export interface LogEntry {
   durationMs: number;
   notification?: DeploymentNotification;
   results: LogResult[];
+  /** Present when `kind === "onboarding"`. */
+  onboarding?: OnboardingLogMeta;
 }
 
 export interface Assignment {
@@ -707,6 +732,218 @@ export interface Seed {
   externalContacts: ExternalContact[];
 }
 
+function seedOnboardingLogs(triggeredBy: string): LogEntry[] {
+  const base = (
+    id: string,
+    employee: {
+      firstName: string;
+      lastName: string;
+      email: string;
+      title: string;
+      department: string;
+      location: string;
+      employmentType: string;
+    },
+    matchedRuleNames: string[],
+    startedAt: string,
+    durationMs: number,
+    rows: {
+      type: "group" | "space";
+      name: string;
+      detail: string;
+      status: ResultStatus;
+      message: string;
+    }[],
+  ): LogEntry => {
+    const employeeName = `${employee.firstName} ${employee.lastName}`;
+    const employeeId = `new-hire:${employee.email}`;
+    return {
+      id,
+      customerId: "c_brio",
+      kind: "onboarding",
+      action: "onboarding-completed",
+      name: employeeName,
+      detail: `${employee.title} · ${employee.department}`,
+      templateId: null,
+      trigger: "manual",
+      triggeredBy,
+      startedAt,
+      durationMs,
+      results: rows.map((row) => ({
+        userId: employeeId,
+        name: row.name,
+        email: row.detail,
+        status: row.status,
+        message: row.message,
+        targetType: row.type,
+      })),
+      onboarding: {
+        employeeId,
+        employeeName,
+        employeeEmail: employee.email,
+        employeeTitle: employee.title,
+        employeeDepartment: employee.department,
+        employeeLocation: employee.location,
+        employeeEmploymentType: employee.employmentType,
+        matchedRuleNames,
+      },
+    };
+  };
+
+  return [
+    base(
+      "log_onb_brio_maya",
+      {
+        firstName: "Maya",
+        lastName: "Patel",
+        email: "maya.patel@brio.example",
+        title: "Growth Marketer",
+        department: "Marketing",
+        location: "Chicago, IL",
+        employmentType: "Full-time",
+      },
+      ["Marketing"],
+      daysAgo(2, 11),
+      920,
+      [
+        {
+          type: "group",
+          name: "Marketing",
+          detail: "marketing@brio.example",
+          status: "applied",
+          message: "Added to the Google Group in demo records",
+        },
+        {
+          type: "space",
+          name: "Marketing Campaigns",
+          detail: "Campaign planning, launches, and performance.",
+          status: "applied",
+          message: "Added to the Chat Space in demo records",
+        },
+        {
+          type: "group",
+          name: "All Company",
+          detail: "all-company@brio.example",
+          status: "skipped",
+          message: "Already a member — All Company is added automatically for every employee.",
+        },
+      ],
+    ),
+    base(
+      "log_onb_brio_ethan",
+      {
+        firstName: "Ethan",
+        lastName: "Brooks",
+        email: "ethan.brooks@brio.example",
+        title: "Engineering Manager",
+        department: "Engineering",
+        location: "Seattle, WA",
+        employmentType: "Full-time",
+      },
+      ["Engineering", "Engineering Managers"],
+      daysAgo(5, 15),
+      1180,
+      [
+        {
+          type: "group",
+          name: "Engineering",
+          detail: "engineering@brio.example",
+          status: "applied",
+          message: "Added to the Google Group in demo records",
+        },
+        {
+          type: "space",
+          name: "Engineering Hub",
+          detail: "Engineering updates, questions, and demos.",
+          status: "applied",
+          message: "Added to the Chat Space in demo records",
+        },
+        {
+          type: "space",
+          name: "Engineering Releases",
+          detail: "Release notes, incidents, and deployment coordination.",
+          status: "applied",
+          message: "Added to the Chat Space in demo records",
+        },
+        {
+          type: "group",
+          name: "Engineering Leads",
+          detail: "engineering-leads@brio.example",
+          status: "failed",
+          message:
+            "Restricted group — owner approval is required. Ask the group owner to add this member.",
+        },
+        {
+          type: "space",
+          name: "Engineering Leadership",
+          detail: "Staff planning and people updates for engineering managers.",
+          status: "applied",
+          message: "Added to the Chat Space in demo records",
+        },
+      ],
+    ),
+    base(
+      "log_onb_brio_chloe",
+      {
+        firstName: "Chloe",
+        lastName: "Nguyen",
+        email: "chloe.nguyen@brio.example",
+        title: "Account Executive",
+        department: "Sales",
+        location: "New York, NY",
+        employmentType: "Full-time",
+      },
+      ["Sales Department", "New York Office"],
+      daysAgo(9, 9),
+      1320,
+      [
+        {
+          type: "group",
+          name: "Sales Team",
+          detail: "sales-team@brio.example",
+          status: "applied",
+          message: "Added to the Google Group in demo records",
+        },
+        {
+          type: "group",
+          name: "Sales Announcements",
+          detail: "sales-announcements@brio.example",
+          status: "applied",
+          message: "Added to the Google Group in demo records",
+        },
+        {
+          type: "space",
+          name: "Sales General",
+          detail: "Day-to-day conversation for the sales team.",
+          status: "applied",
+          message: "Added to the Chat Space in demo records",
+        },
+        {
+          type: "space",
+          name: "Sales Collaboration",
+          detail: "Deal reviews, shared playbooks, and cross-team asks.",
+          status: "applied",
+          message: "Added to the Chat Space in demo records",
+        },
+        {
+          type: "group",
+          name: "New York Office",
+          detail: "new-york-office@brio.example",
+          status: "applied",
+          message: "Added to the Google Group in demo records",
+        },
+        {
+          type: "space",
+          name: "New York Office",
+          detail: "Coordination for the New York headquarters.",
+          status: "applied",
+          message: "Added to the Chat Space in demo records",
+        },
+      ],
+    ),
+  ];
+}
+
 export function buildSeed(agentEmail: string): Seed {
   const customers: Customer[] = SEED_CUSTOMERS.map(({ users: _u, created, ...c }) => ({
     ...c,
@@ -813,6 +1050,7 @@ export function buildSeed(agentEmail: string): Seed {
     },
   );
 
+  logs.push(...seedOnboardingLogs(agentEmail));
   logs.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
   return withDemoCustomers({
     customers,

@@ -6,6 +6,7 @@ export { Button, IconButton } from "./ui/button";
 export { Input, SearchInput, ToolbarSearchInput, Textarea } from "./ui/input";
 export { Select } from "./ui/select";
 export { Checkbox } from "./ui/checkbox";
+export { Switch } from "./ui/switch";
 export { Modal } from "./ui/dialog";
 export { Badge } from "./ui/badge";
 export { Card } from "./ui/card";

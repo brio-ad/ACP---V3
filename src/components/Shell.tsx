@@ -11,6 +11,7 @@ import {
   Globe2,
   History,
   Info,
+  ListChecks,
   LogOut,
   MailSearch,
   Menu,
@@ -24,7 +25,8 @@ import {
   XCircle,
   type LucideIcon,
 } from "lucide-react";
-import { useStore, type CustomerTab, type Route } from "../store";
+import { useStore, WORKSPACE_ID, type CustomerTab, type Route } from "../store";
+import { MODULE_LABEL } from "../groupsSpaces";
 import { Avatar, Button, Field, IconButton, Modal, Textarea, cx } from "./ui";
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "./ui/sheet";
 
@@ -34,6 +36,8 @@ export function Shell({ children }: { children: ReactNode }) {
     data,
     navigate,
     route,
+    teamTemplates,
+
     toasts,
     setupComplete,
     onboardingDialog,
@@ -72,6 +76,17 @@ export function Shell({ children }: { children: ReactNode }) {
       description: template && customer ? template.name + " · " + customer.name : customer?.name,
     },
     assign: { title: "Assign signature", description: customer?.name },
+    "groups-rules": {
+      title: MODULE_LABEL,
+      description: data.customers[0]?.domain,
+    },
+    "department-editor": {
+      title:
+        route.name === "department-editor" && route.departmentId
+          ? "Edit department"
+          : "Create department",
+      description: data.customers[0]?.domain,
+    },
   }[route.name];
 
   const breadcrumbs: { label: string; route?: Route }[] = [];
@@ -79,8 +94,18 @@ export function Shell({ children }: { children: ReactNode }) {
     breadcrumbs.push({ label: "Workspace setup" });
   } else if (route.name === "users") {
     breadcrumbs.push({ label: "User Management" });
+  } else if (route.name === "groups-rules" || route.name === "department-editor") {
+    const id = route.name === "groups-rules" ? route.entryId : route.departmentId;
+    breadcrumbs.push({ label: MODULE_LABEL, route: { name: "groups-rules" } });
+    if (id)
+      breadcrumbs.push({
+        label: teamTemplates.find((d) => d.id === id)?.name ?? "Department",
+        route: { name: "groups-rules", entryId: id },
+      });
+    if (route.name === "department-editor")
+      breadcrumbs.push({ label: id ? "Edit department" : "Create department" });
   } else {
-    const id = customerId ?? "c_brio";
+    const id = customerId ?? WORKSPACE_ID;
     if (route.name === "customer") {
       const tab = route.tab ?? "directory";
       breadcrumbs.push({
@@ -118,7 +143,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
   function openCustomers() {
     navigate(
-      setupComplete ? { name: "customer", id: "c_brio", tab: "directory" } : { name: "setup" },
+      setupComplete ? { name: "customer", id: WORKSPACE_ID, tab: "directory" } : { name: "setup" },
     );
     setMobileOpen(false);
   }
@@ -129,8 +154,19 @@ export function Shell({ children }: { children: ReactNode }) {
   }
 
   function openModule(tab: CustomerTab) {
-    navigate({ name: "customer", id: customerId ?? "c_brio", tab });
+    navigate({ name: "customer", id: customerId ?? WORKSPACE_ID, tab });
     setMobileOpen(false);
+  }
+
+  function navigateDestination(id: DestinationId) {
+    if (id === "users") {
+      openUsers();
+    } else if (id === "groups-rules") {
+      navigate({ name: "groups-rules" });
+      setMobileOpen(false);
+    } else {
+      openModule(id);
+    }
   }
 
   function downloadReport() {
@@ -158,21 +194,14 @@ export function Shell({ children }: { children: ReactNode }) {
 
   const navigation = {
     onCustomers: openCustomers,
-    onUsers: openUsers,
-    onModule: openModule,
+    onNavigate: navigateDestination,
     onExpand: () => setCollapsed(false),
     onToggleCollapsed: () => setCollapsed((value) => !value),
     onHelp: () => {
       setMobileOpen(false);
       setReportOpen(true);
     },
-    activeTab:
-      route.name === "customer"
-        ? (route.tab ?? "directory")
-        : route.name === "template" || route.name === "assign"
-          ? "signatures"
-          : undefined,
-    onUsersPage: route.name === "users",
+    activeDestination: activeDestinationFor(route),
     workspaceAvailable: setupComplete,
   };
 
@@ -256,7 +285,7 @@ export function Shell({ children }: { children: ReactNode }) {
                           <span aria-current="page" className="font-medium text-brio-ink">
                             {crumb.label}
                           </span>
-                        ) : (
+                        ) : crumb.route ? (
                           <button
                             type="button"
                             onClick={() => crumb.route && navigate(crumb.route)}
@@ -264,6 +293,8 @@ export function Shell({ children }: { children: ReactNode }) {
                           >
                             {crumb.label}
                           </button>
+                        ) : (
+                          <span className="text-brio-muted">{crumb.label}</span>
                         )}
                       </li>
                     );
@@ -371,9 +402,25 @@ function FindWordmark() {
   );
 }
 
-const moduleDestinations: { id: CustomerTab | "users"; label: string; icon: LucideIcon }[] = [
+type DestinationId = CustomerTab | "users" | "groups-rules";
+
+interface Destination {
+  searchTerms?: string;
+  id: DestinationId;
+  label: string;
+  icon: LucideIcon;
+}
+
+const moduleDestinations: Destination[] = [
   { id: "directory", label: "Directory", icon: UsersRound },
   { id: "users", label: "User Management", icon: ShieldCheck },
+  {
+    id: "groups-rules",
+    label: MODULE_LABEL,
+    icon: ListChecks,
+    searchTerms:
+      "department memberships group & space rules groups & spaces groups and spaces group settings membership rules space rules group rules",
+  },
   { id: "signatures", label: "Signatures", icon: FileSignature },
   { id: "delegates", label: "Delegates", icon: UserRoundCheck },
   { id: "forwarding", label: "Forwarding", icon: Forward },
@@ -384,38 +431,54 @@ const moduleDestinations: { id: CustomerTab | "users"; label: string; icon: Luci
   { id: "history", label: "History", icon: History },
 ];
 
+function activeDestinationFor(route: Route): DestinationId | undefined {
+  switch (route.name) {
+    case "customer":
+      return route.tab ?? "directory";
+    case "users":
+      return "users";
+    case "template":
+    case "assign":
+      return "signatures";
+    case "groups-rules":
+    case "department-editor":
+      return "groups-rules";
+    default:
+      return undefined;
+  }
+}
+
+const itemBase =
+  "flex h-10 w-full items-center gap-3 rounded-brio-control text-left text-sm font-medium text-brio-ink focus-visible:outline-2 focus-visible:outline-brio-focus disabled:cursor-not-allowed disabled:opacity-50";
+const item = cx(itemBase, "px-3 hover:bg-brio-hover");
+
 function SidebarNavigation({
   collapsed = false,
   mobile = false,
   onCustomers,
-  onUsers,
-  onModule,
+  onNavigate,
   onExpand,
   onToggleCollapsed,
   onHelp,
-  onUsersPage,
-  activeTab,
+  activeDestination,
   workspaceAvailable,
 }: {
   collapsed?: boolean;
   mobile?: boolean;
   onCustomers: () => void;
-  onUsers: () => void;
-  onModule: (tab: CustomerTab) => void;
+  onNavigate: (id: DestinationId) => void;
   onExpand: () => void;
   onToggleCollapsed: () => void;
   onHelp: () => void;
-  onUsersPage: boolean;
-  activeTab?: CustomerTab;
+  activeDestination?: DestinationId;
   workspaceAvailable: boolean;
 }) {
   const [query, setQuery] = useState("");
   const term = query.trim().toLowerCase();
-  const destinations = moduleDestinations.filter(
-    (destination) => !term || destination.label.toLowerCase().includes(term),
+  const matches = (label: string) => !term || label.toLowerCase().includes(term);
+  const entries = moduleDestinations.filter(
+    (entry) => matches(entry.label) || matches(entry.searchTerms ?? ""),
   );
-  const item =
-    "flex h-10 w-full items-center gap-3 rounded-brio-control px-3 text-left text-sm font-medium text-brio-ink hover:bg-brio-hover focus-visible:outline-2 focus-visible:outline-brio-focus disabled:cursor-not-allowed disabled:opacity-50";
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {!mobile && (
@@ -476,29 +539,24 @@ function SidebarNavigation({
             />
           </div>
         )}
-        {destinations.map((destination) => (
-          <button
-            key={destination.id}
-            type="button"
-            title={destination.label}
-            aria-current={
-              (destination.id === "users" ? onUsersPage : activeTab === destination.id)
-                ? "page"
-                : undefined
-            }
-            onClick={() => (destination.id === "users" ? onUsers() : onModule(destination.id))}
-            className={cx(
-              item,
-              (destination.id === "users" ? onUsersPage : activeTab === destination.id) &&
-                "bg-brio-primary/15 font-semibold",
-            )}
-            disabled={!workspaceAvailable}
-          >
-            <destination.icon className="size-4 shrink-0" aria-hidden />
-            <span className={collapsed ? "sr-only" : undefined}>{destination.label}</span>
-          </button>
-        ))}
-        {!collapsed && !destinations.length && (
+        {entries.map((entry) => {
+          const active = entry.id === activeDestination;
+          return (
+            <button
+              key={entry.id}
+              type="button"
+              title={entry.label}
+              aria-current={active ? "page" : undefined}
+              onClick={() => onNavigate(entry.id)}
+              className={cx(item, active && "bg-brio-primary/15 font-semibold")}
+              disabled={!workspaceAvailable}
+            >
+              <entry.icon className="size-4 shrink-0" aria-hidden />
+              <span className={collapsed ? "sr-only" : undefined}>{entry.label}</span>
+            </button>
+          );
+        })}
+        {!collapsed && !entries.length && (
           <p className="px-3 py-2 text-sm text-brio-muted">No matching destinations.</p>
         )}
       </nav>

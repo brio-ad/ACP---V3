@@ -13,6 +13,7 @@ export function Modal({
   footer,
   width = "max-w-lg",
   bodyScroll = true,
+  fillHeight = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -22,6 +23,7 @@ export function Modal({
   footer?: ReactNode;
   width?: string;
   bodyScroll?: boolean;
+  fillHeight?: boolean;
 }) {
   const returnFocus = useRef<HTMLElement | null>(null);
   const content = useRef<HTMLDivElement>(null);
@@ -55,6 +57,8 @@ export function Modal({
           className={cx(
             "brio-dialog-content fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] flex-col overflow-hidden rounded-brio-dialog border border-brio-border/70 bg-brio-surface shadow-brio-dialog outline-none",
             width,
+            fillHeight &&
+              "h-[calc(100dvh-2rem)] [&_.brio-dialog-body]:flex [&_.brio-dialog-body]:flex-1 [&_.brio-dialog-body]:flex-col",
           )}
         >
           <div className="relative shrink-0 px-5 pt-5 pr-14 sm:px-6 sm:pt-6 sm:pr-16">

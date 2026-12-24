@@ -9,6 +9,7 @@ import {
   PenLine,
   RotateCw,
   UserCog,
+  UserPlus,
   XCircle,
 } from "lucide-react";
 import {
@@ -48,6 +49,7 @@ const actions: Record<ActivityAction, string> = {
   "signature-assigned": "Signature assigned",
   "delegate-added": "Delegate added",
   "delegate-removed": "Delegate removed",
+  "onboarding-completed": "Employee added to directory",
 };
 
 type HistoryItem =
@@ -57,6 +59,7 @@ type HistoryItem =
 function activity(log: LogEntry) {
   if (log.action) return log.action;
   if (log.kind === "signature") return "signature-assigned";
+  if (log.kind === "onboarding") return "onboarding-completed";
   return /^remove/i.test(log.name) ? "delegate-removed" : "delegate-added";
 }
 
@@ -78,7 +81,9 @@ export function HistoryTab({
   const [detailError, setDetailError] = useState("");
   const [detailLoading, setDetailLoading] = useState(false);
   const [open, setOpen] = useState<string | null>(initialLogId ?? null);
-  const [tab, setTab] = useState<"all" | "signature" | "delegation" | "recall" | "failed">("all");
+  const [tab, setTab] = useState<
+    "all" | "signature" | "delegation" | "onboarding" | "recall" | "failed"
+  >("all");
   const [q, setQ] = useState("");
   const [job, setJob] = useState<BatchJob | null>(null);
 
@@ -157,7 +162,7 @@ export function HistoryTab({
         .filter((l) => {
           if (tab === "recall" && l.kind !== "recall") return false;
           if (
-            (tab === "signature" || tab === "delegation") &&
+            (tab === "signature" || tab === "delegation" || tab === "onboarding") &&
             (l.kind !== "activity" || l.log.kind !== tab)
           )
             return false;
@@ -182,11 +187,27 @@ export function HistoryTab({
               ].some((value) => value.toLowerCase().includes(s))
             );
           const log = l.log;
+          const onboarding = log.onboarding;
           return (
             !s ||
-            [actions[activity(log)], log.name, log.detail, log.triggeredBy].some((value) =>
-              value.toLowerCase().includes(s),
-            ) ||
+            [
+              actions[activity(log)],
+              log.name,
+              log.detail,
+              log.triggeredBy,
+              ...(onboarding
+                ? [
+                    onboarding.employeeEmail,
+                    onboarding.employeeTitle,
+                    onboarding.employeeDepartment,
+                    onboarding.employeeTeam ?? "",
+                    ...(onboarding.employeeTags ?? []),
+                    onboarding.employeeLocation,
+                    onboarding.employeeEmploymentType,
+                    ...onboarding.matchedRuleNames,
+                  ]
+                : []),
+            ].some((value) => value.toLowerCase().includes(s)) ||
             log.results.some((r) =>
               [r.email, r.name, r.message].some((value) => value.toLowerCase().includes(s)),
             )
@@ -258,7 +279,7 @@ export function HistoryTab({
           <div className="w-full min-w-0">
             <RecordsHeading
               title="Activity history"
-              description={`Review signature, delegation, and email recall activity for ${customer.domain}.`}
+              description={`Review signature, delegation, onboarding, and email recall activity for ${customer.domain}.`}
             />
           </div>
           <ToolbarSearchInput
@@ -282,6 +303,7 @@ export function HistoryTab({
             <option value="all">All {logs.length + recalls.length}</option>
             <option value="signature">Signatures</option>
             <option value="delegation">Delegates</option>
+            <option value="onboarding">Onboarding</option>
             <option value="recall">Email Recall</option>
             <option value="failed">With failures</option>
           </Select>
@@ -316,7 +338,7 @@ export function HistoryTab({
             description={
               logs.length + recalls.length
                 ? "Try a different search or filter."
-                : "Template, signature, delegate, and email recall activity will appear here."
+                : "Template, signature, delegate, onboarding, and email recall activity will appear here."
             }
           />
         ) : (
@@ -408,18 +430,30 @@ export function HistoryTab({
                                 "flex size-8 shrink-0 items-center justify-center rounded-lg [&_svg]:size-4",
                                 l.kind === "signature"
                                   ? "bg-accent-50 text-accent-700"
-                                  : "bg-violet-50 text-violet-700",
+                                  : l.kind === "onboarding"
+                                    ? "bg-brio-success-bg text-brio-success-ink"
+                                    : "bg-violet-50 text-violet-700",
                               )}
                             >
-                              {l.kind === "signature" ? <PenLine /> : <UserCog />}
+                              {l.kind === "signature" ? (
+                                <PenLine />
+                              ) : l.kind === "onboarding" ? (
+                                <UserPlus />
+                              ) : (
+                                <UserCog />
+                              )}
                             </span>
                             <div className="min-w-0 [overflow-wrap:anywhere]">
                               <p className="flex flex-wrap items-center gap-2 font-medium text-brio-ink">
-                                {actions[action]}
+                                {l.onboarding && !l.results.length
+                                  ? "Employee created without memberships"
+                                  : actions[action]}
                                 {canExpand ? (
                                   <span className="flex flex-wrap gap-1">
                                     {c.applied > 0 && (
-                                      <Badge tone="green">{c.applied} applied</Badge>
+                                      <Badge tone="green">
+                                        {c.applied} {l.kind === "onboarding" ? "added" : "applied"}
+                                      </Badge>
                                     )}
                                     {c.skipped > 0 && (
                                       <Badge tone="amber">{c.skipped} skipped</Badge>
@@ -599,21 +633,31 @@ function LogDetail({
   const { visibleRows: rows, pagination, resetPage, viewportRef } = useTablePage(filtered);
   return (
     <div className="max-w-[calc(100cqw-2.5rem)] overflow-hidden rounded-brio-panel border border-brio-subtle bg-brio-surface">
+      {log.onboarding && (
+        <div className="border-b border-brio-subtle px-5 py-3">
+          <p className="text-sm font-semibold text-brio-ink">{log.onboarding.employeeName}</p>
+          <p className="text-xs text-brio-muted [overflow-wrap:anywhere]">
+            {[
+              log.onboarding.employeeEmail,
+              log.onboarding.employeeTitle,
+              log.onboarding.employeeTeam,
+              log.onboarding.employeeDepartment,
+              log.onboarding.employeeLocation,
+              log.onboarding.employeeEmploymentType,
+              ...(log.onboarding.employeeTags ?? []),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+          <p className="mt-1 text-xs text-brio-muted">
+            {log.onboarding.templateName && <span>Department {log.onboarding.templateName}</span>}
+            {log.onboarding.matchedRuleNames.length > 0 && (
+              <span> · Matched rules {log.onboarding.matchedRuleNames.join(", ")}</span>
+            )}
+          </p>
+        </div>
+      )}
       <div className="records-toolbar flex flex-wrap items-center justify-between gap-3">
-        <Segmented
-          size="sm"
-          value={filter}
-          onChange={(value) => {
-            setFilter(value);
-            resetPage();
-          }}
-          options={[
-            { value: "all", label: `All ${log.results.length}` },
-            { value: "applied", label: "Applied" },
-            { value: "skipped", label: "Skipped" },
-            { value: "failed", label: "Failed" },
-          ]}
-        />
         <div className="flex flex-wrap gap-2">
           {onRetry && (
             <Button size="sm" icon={<RotateCw className="size-3.5" />} onClick={onRetry}>
@@ -624,9 +668,30 @@ function LogDetail({
             Export CSV
           </Button>
         </div>
+        <div className="ml-auto">
+          {" "}
+          <Segmented
+            size="sm"
+            value={filter}
+            onChange={(value) => {
+              setFilter(value);
+              resetPage();
+            }}
+            options={[
+              { value: "all", label: `All ${log.results.length}` },
+              {
+                value: "applied",
+                label: log.kind === "onboarding" ? "Added" : "Applied",
+              },
+              { value: "skipped", label: "Skipped" },
+              { value: "failed", label: "Failed" },
+            ]}
+          />
+        </div>
       </div>
       <p className="border-b border-brio-subtle px-5 py-2 text-xs text-brio-muted">
-        {counts(log).applied} applied · {counts(log).skipped} skipped · {counts(log).failed} failed
+        {counts(log).applied} {log.kind === "onboarding" ? "added" : "applied"} ·{" "}
+        {counts(log).skipped} skipped · {counts(log).failed} failed
       </p>
       {log.notification && (
         <p className="border-b border-brio-subtle px-4 py-2 text-xs text-brio-muted [overflow-wrap:anywhere]">
@@ -641,7 +706,7 @@ function LogDetail({
               <th scope="col">
                 <span className="sr-only">Status</span>
               </th>
-              <th scope="col">User</th>
+              <th scope="col">{log.kind === "onboarding" ? "Group or space" : "User"}</th>
               <th scope="col" className="hidden sm:table-cell">
                 Result
               </th>
@@ -660,7 +725,12 @@ function LogDetail({
                   )}
                 </td>
                 <td className="[overflow-wrap:anywhere]">
-                  <p className="font-medium text-brio-ink">{r.name}</p>
+                  <p className="flex flex-wrap items-center gap-2 font-medium text-brio-ink">
+                    {r.name}
+                    {log.kind === "onboarding" && r.targetType && (
+                      <Badge>{r.targetType === "group" ? "Google Group" : "Chat Space"}</Badge>
+                    )}
+                  </p>
                   <p className="text-brio-muted">{r.email}</p>
                   <p className="text-brio-muted sm:hidden">{r.message}</p>
                 </td>
