@@ -30,8 +30,8 @@ Use the existing Brio tokens: Inter, neutral surfaces, sparse #FFE11E emphasis, 
 5. Content fills the available workspace without overlap or unwanted horizontal page overflow at representative widths.
 6. Existing build, TypeScript and relevant tests pass; affected flows are checked in a browser where available.
 
-## Group & Space Rules
+## Assignment Rules
 
-Directory → Onboard employee collects first name, last name, work email, department and role. The department selects a matching template automatically. Active rules and the template supply the editable membership preview. Creating the profile saves the final memberships in the local Directory and Activity History. No Workspace changes are made.
+Directory → Add Employee collects first name, last name, work email, department and role. Active assignment rules suggest memberships based on employee details. Admins can change the selections before saving. Creating the profile saves the final memberships in the local Directory and Activity History. No Workspace changes are made.
 
-Use Directory → Onboard employee to create employees and #/groups-and-spaces/rules to create, edit, pause and delete rules. Rule changes apply to future profiles. Live provisioning requires a verified backend and Workspace targets.
+Use Directory → Add Employee to create employees and #/groups-and-spaces/rules to create, edit, pause and delete rules. Rule changes apply to future profiles. Live provisioning requires a verified backend and Workspace targets.

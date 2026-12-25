@@ -559,7 +559,7 @@ function Dropdown({
       </button>
       {open && (
         <div
-          className="absolute top-full left-2 z-30 mt-1 min-w-40 max-w-[calc(100%-1rem)] rounded-brio-panel border border-brio-subtle bg-brio-surface p-1 shadow-brio-overlay"
+          className="absolute top-full left-2 z-30 mt-1 min-w-40 max-w-[calc(100%-1rem)] brio-picker"
           onMouseDown={(e) => e.preventDefault()}
         >
           {children(() => setOpen(false))}
@@ -574,7 +574,7 @@ function MenuItem({ onClick, children }: { onClick: () => void; children: ReactN
     <button
       type="button"
       onClick={onClick}
-      className="flex min-h-8 w-full items-center rounded-brio-control px-2.5 py-1.5 text-left text-[13px] text-brio-ink hover:bg-brio-hover focus-visible:bg-brio-hover focus-visible:outline-2 focus-visible:outline-brio-focus"
+      className="flex min-h-8 w-full items-center rounded-brio-control px-3 py-2 text-left text-sm text-brio-ink hover:bg-brio-hover focus-visible:bg-brio-hover focus-visible:outline-2 focus-visible:outline-brio-focus"
     >
       {children}
     </button>

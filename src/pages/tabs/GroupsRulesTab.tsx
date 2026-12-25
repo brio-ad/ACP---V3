@@ -1,196 +1,205 @@
-import { RuleList } from "../GroupsRuleEditor";
 import { useState } from "react";
 import { ChevronRight, ListChecks, Plus } from "lucide-react";
+import { RecordsHeading, RecordsTable, RecordsViewport } from "../../components/RecordsTable";
+import { DEFAULT_PAGE_SIZE, TablePagination, useTablePage } from "../../components/TablePagination";
+import { Badge, Button, Card, EmptyState, Select, SearchInput } from "../../components/ui";
 import {
-  RecordsHeading,
-  RecordsPage,
-  RecordsTable,
-  RecordsToolbarControls,
-  RecordsViewport,
-} from "../../components/RecordsTable";
-import { TablePagination, useTablePage } from "../../components/TablePagination";
-import { Segmented, Button, EmptyState, ToolbarSearchInput } from "../../components/ui";
-import { MODULE_LABEL, targetName } from "../../groupsSpaces";
-import { useStore, routeUrl } from "../../store";
-import { MembershipDetails } from "../MembershipDetails";
+  MODULE_LABEL,
+  conditionSummary,
+  targetName,
+  type MembershipRule,
+} from "../../groupsSpaces";
+import { routeUrl, useStore } from "../../store";
 
-export function GroupsRulesTab() {
-  const [view, setView] = useState<"departments" | "rules">("departments");
-  const { route, membershipRules, teamTemplates, navigate } = useStore();
-  const [query, setQuery] = useState("");
-  const term = query.trim().toLowerCase();
-  const rules = membershipRules.filter((r) => r.departmentId);
-  const forDepartment = (id: string) => rules.filter((r) => r.departmentId === id);
-  const filtered = teamTemplates.filter((d) =>
+type StatusFilter = "all" | "active" | "inactive";
+function matches(rule: MembershipRule, term: string) {
+  return (
+    !term ||
     [
-      d.name,
-      ...(d.roles ?? []),
-      ...d.groupIds.map((id) => targetName("group", id)),
-      ...d.spaceIds.map((id) => targetName("space", id)),
-      ...forDepartment(d.id).flatMap((r) => [
-        ...r.groupIds.map((id) => targetName("group", id)),
-        ...r.spaceIds.map((id) => targetName("space", id)),
-      ]),
+      rule.name,
+      rule.description,
+      conditionSummary(rule),
+      ...rule.groupIds.map((id) => targetName("group", id)),
+      ...rule.spaceIds.map((id) => targetName("space", id)),
     ]
       .join(" ")
       .toLowerCase()
-      .includes(term),
+      .includes(term)
+  );
+}
+
+export function RuleStatus({ enabled }: { enabled: boolean }) {
+  return (
+    <Badge dot tone={enabled ? "green" : "slate"}>
+      {enabled ? "Active" : "Inactive"}
+    </Badge>
+  );
+}
+
+export function GroupsRulesTab() {
+  const { membershipRules, navigate } = useStore();
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState<StatusFilter>("all");
+  const term = query.trim().toLowerCase();
+  const filtered = membershipRules.filter(
+    (rule) => (status === "all" || rule.enabled === (status === "active")) && matches(rule, term),
   );
   const { visibleRows, pagination, viewportRef, resetPage } = useTablePage(filtered);
-  if (route.name === "groups-rules" && route.entryId) {
-    const department = teamTemplates.find((t) => t.id === route.entryId);
-    return department ? (
-      <MembershipDetails key={department.id} department={department} />
-    ) : (
-      <RecordsPage>
-        <EmptyState
-          icon={<ListChecks />}
-          title="Department not found"
-          description="This department may have been deleted."
-        />
-      </RecordsPage>
-    );
+  function clearFilters() {
+    setQuery("");
+    setStatus("all");
+    resetPage();
   }
-  const navigation = (
-    <Segmented
-      value={view}
-      options={[
-        { value: "departments", label: "Departments" },
-        { value: "rules", label: "Rules" },
-      ]}
-      onChange={setView}
-    />
-  );
   return (
-    <RecordsPage>
-      {view === "rules" ? (
-        <RuleList rules={rules} navigation={navigation} />
-      ) : (
-        <>
-          <div className="records-toolbar flex shrink-0 flex-wrap items-center gap-3">
-            <div className="flex w-full flex-wrap items-center justify-between gap-3">
-              <RecordsHeading
-                title={MODULE_LABEL}
-                description={
-                  teamTemplates.length +
-                  (teamTemplates.length === 1 ? " department" : " departments")
-                }
-              />
-              <Button
-                variant="primary"
-                icon={<Plus aria-hidden className="size-4" />}
-                onClick={() => navigate({ name: "department-editor" })}
-              >
-                Create department
-              </Button>
-            </div>
-            <RecordsToolbarControls
-              navigation={navigation}
-              search={
-                <ToolbarSearchInput
-                  label="Search departments"
-                  placeholder="Search by department, role or membership"
-                  value={query}
-                  onChange={(e) => {
-                    setQuery(e.target.value);
-                    resetPage();
-                  }}
-                />
-              }
+    <Card className="@container flex min-h-min min-w-0 flex-1 flex-col overflow-hidden">
+      <div className="records-toolbar flex shrink-0 flex-col gap-4 @max-[32rem]:gap-3 @max-[32rem]:p-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <RecordsHeading
+            title={MODULE_LABEL}
+            description="Choose which groups and chat spaces new employees join."
+          />
+          <Button
+            variant="primary"
+            icon={<Plus className="size-4" />}
+            onClick={() => navigate({ name: "groups-rule" })}
+          >
+            Create rule
+          </Button>
+        </div>
+        {membershipRules.length > 0 && (
+          <div className="flex flex-wrap items-center gap-3">
+            <SearchInput
+              className="min-w-0 flex-auto basis-full @min-[36rem]:w-80 @min-[36rem]:flex-none"
+              label="Search rules"
+              placeholder="Search rules, groups or spaces"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                resetPage();
+              }}
             />
+            <Select
+              aria-label="Filter rules by status"
+              className="w-auto min-w-32"
+              value={status}
+              onChange={(e) => {
+                setStatus(e.target.value as StatusFilter);
+                resetPage();
+              }}
+            >
+              <option value="all">All statuses</option>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+            </Select>
+            {(term || status !== "all") && (
+              <Button size="sm" variant="ghost" onClick={clearFilters}>
+                Clear filters
+              </Button>
+            )}
           </div>
-          {filtered.length ? (
-            <>
-              <RecordsViewport ref={viewportRef} fill>
-                <RecordsTable aria-label="Departments" className="table-fixed">
-                  <thead>
-                    <tr>
-                      <th scope="col">Department</th>
-                      <th scope="col" className="hidden w-[35%] @min-[40rem]:table-cell">
-                        Roles
-                      </th>
-                      <th scope="col" className="hidden w-[20%] @min-[48rem]:table-cell">
-                        Defaults
-                      </th>
-                      <th scope="col" className="hidden w-[12%] @min-[40rem]:table-cell">
-                        Rules
-                      </th>
-                      <th scope="col" className="w-20">
-                        <span className="sr-only">Details</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {visibleRows.map((d) => {
-                      const destination = { name: "groups-rules", entryId: d.id } as const;
-                      const roles = d.roles ?? [];
-                      return (
-                        <tr
-                          key={d.id}
-                          className="cursor-pointer focus-within:bg-brio-hover"
+        )}
+      </div>
+      {filtered.length ? (
+        <>
+          <RecordsViewport ref={viewportRef} fill>
+            <RecordsTable aria-label="Assignment Rules" className="table-fixed">
+              <thead>
+                <tr>
+                  <th scope="col">Rule</th>
+                  <th scope="col" className="hidden w-[32%] @min-[46rem]:table-cell">
+                    Applies when
+                  </th>
+                  <th scope="col" className="hidden w-[22%] @min-[46rem]:table-cell">
+                    Assignments
+                  </th>
+                  <th scope="col" className="hidden w-28 @min-[30rem]:table-cell">
+                    Status
+                  </th>
+                  <th scope="col" className="w-16">
+                    <span className="sr-only">Open rule</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleRows.map((rule) => {
+                  const route = { name: "groups-rule" as const, ruleId: rule.id };
+                  const summary = conditionSummary(rule);
+                  const groups = rule.groupIds.length,
+                    spaces = rule.spaceIds.length;
+                  const counts =
+                    [
+                      groups && groups + (groups === 1 ? " group" : " groups"),
+                      spaces && spaces + (spaces === 1 ? " space" : " spaces"),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ") || "None";
+                  return (
+                    <tr
+                      key={rule.id}
+                      className="cursor-pointer focus-within:bg-brio-hover"
+                      onClick={(e) => {
+                        if (!(e.target as Element).closest("a")) navigate(route);
+                      }}
+                    >
+                      <td>
+                        <p className="truncate font-semibold" title={rule.name}>
+                          {rule.name}
+                        </p>
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-brio-muted @min-[46rem]:hidden">
+                          <span className="@min-[30rem]:hidden">
+                            <RuleStatus enabled={rule.enabled} />
+                          </span>
+                          {counts}
+                        </div>
+                      </td>
+                      <td className="hidden @min-[46rem]:table-cell">
+                        <p
+                          title={summary}
+                          className="line-clamp-2 leading-5 text-brio-muted [overflow-wrap:anywhere]"
+                        >
+                          {summary}
+                        </p>
+                      </td>
+                      <td className="hidden tabular-nums @min-[46rem]:table-cell">{counts}</td>
+                      <td className="hidden @min-[30rem]:table-cell">
+                        <RuleStatus enabled={rule.enabled} />
+                      </td>
+                      <td className="py-0">
+                        <a
+                          href={routeUrl(route)}
+                          aria-label={"Edit " + rule.name}
+                          className="flex size-11 items-center justify-center rounded-brio-control text-brio-muted hover:text-brio-ink focus-visible:outline-2 focus-visible:outline-brio-focus"
                           onClick={(e) => {
-                            if (!(e.target as Element).closest("a")) navigate(destination);
+                            if (!e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
+                              e.preventDefault();
+                              navigate(route);
+                            }
                           }}
                         >
-                          <td>
-                            <p className="truncate font-semibold" title={d.name}>
-                              {d.name}
-                            </p>
-                            <p className="mt-1 text-xs text-brio-muted @min-[40rem]:hidden">
-                              {roles.length} roles · {d.groupIds.length + d.spaceIds.length}{" "}
-                              defaults · {forDepartment(d.id).length} rules
-                            </p>
-                          </td>
-                          <td className="hidden @min-[40rem]:table-cell">
-                            <div title={roles.join(", ")} className="flex items-center gap-2">
-                              <span className="truncate text-brio-muted">
-                                {roles.slice(0, 2).join(", ") || "—"}
-                              </span>
-                              {roles.length > 2 && (
-                                <span className="rounded-md bg-brio-hover px-2 py-1 text-xs">
-                                  +{roles.length - 2}
-                                </span>
-                              )}
-                            </div>
-                          </td>
-                          <td className="hidden @min-[48rem]:table-cell">
-                            {d.groupIds.length} groups · {d.spaceIds.length} spaces
-                          </td>
-                          <td className="hidden @min-[40rem]:table-cell">
-                            {forDepartment(d.id).length}
-                          </td>
-                          <td>
-                            <a
-                              href={routeUrl(destination)}
-                              aria-label={"View department " + d.name}
-                              className="ml-auto flex size-11 items-center justify-center rounded-brio-control text-brio-muted focus-visible:outline-2 focus-visible:outline-brio-focus"
-                              onClick={(e) => {
-                                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
-                                  e.preventDefault();
-                                  navigate(destination);
-                                }
-                              }}
-                            >
-                              <ChevronRight aria-hidden className="size-4" />
-                            </a>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </RecordsTable>
-              </RecordsViewport>
-              <TablePagination label="Department pagination" noun="department" {...pagination} />
-            </>
-          ) : (
-            <EmptyState
-              icon={<ListChecks />}
-              title="No departments found"
-              description="Try a different search or create a department."
-            />
+                          <ChevronRight aria-hidden className="size-4" />
+                        </a>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </RecordsTable>
+          </RecordsViewport>
+          {(pagination.total > DEFAULT_PAGE_SIZE || pagination.pageSize !== DEFAULT_PAGE_SIZE) && (
+            <TablePagination label="Rule pagination" noun="rule" {...pagination} />
           )}
         </>
+      ) : (
+        <EmptyState
+          icon={<ListChecks className="size-5" />}
+          title={membershipRules.length ? "No rules match your filters" : "No rules yet"}
+          description={
+            membershipRules.length
+              ? "Try another search or clear your filters."
+              : "Create a rule to assign groups and chat spaces during onboarding."
+          }
+        />
       )}
-    </RecordsPage>
+    </Card>
   );
 }

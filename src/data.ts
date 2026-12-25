@@ -1,6 +1,23 @@
 export type UserStatus = "active" | "suspended";
 
+export const attributeTypes = {
+  text: "Text",
+  number: "Number",
+  date: "Date",
+  multiline: "Multiline",
+  email: "Email",
+  tel: "Phone number",
+  url: "URL",
+  time: "Time",
+};
+export interface EmployeeAttribute {
+  name: string;
+  type: keyof typeof attributeTypes;
+  required: boolean;
+}
+
 export interface DirectoryUser {
+  customAttributes?: { name: string; value: string }[];
   team?: string;
   tags?: string[];
   employmentType?: string;
@@ -93,7 +110,7 @@ export interface LogResult {
   email: string;
   status: ResultStatus;
   message: string;
-  /** Present for employee onboarding results. */
+  /** Present for Groups & Spaces onboarding results. */
   targetType?: "group" | "space";
 }
 
@@ -107,7 +124,7 @@ export type ActivityAction =
   | "delegate-removed"
   | "onboarding-completed";
 
-/** Employee snapshot saved with an onboarding run. */
+/** Employee snapshot saved with a Groups & Spaces onboarding run. */
 export interface OnboardingLogMeta {
   employeeId: string;
   employeeName: string;
@@ -723,6 +740,9 @@ export function withDemoCustomers(data: Seed): Seed {
 }
 
 export interface Seed {
+  employeeAttributes?: EmployeeAttribute[];
+  /** Legacy text-only fields from earlier demo sessions. */
+  employeeAttributeNames?: string[];
   customers: Customer[];
   users: Record<string, DirectoryUser[]>;
   templates: Template[];

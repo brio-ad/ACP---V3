@@ -17,7 +17,7 @@ export function WizardFrame({
 }) {
   return (
     <div className={cx("flex min-w-0 flex-1 flex-col", fitTable && "min-h-min")}>
-      <div className={cx("min-w-0 flex-1 p-5", fitTable && "flex min-h-min flex-col")}>
+      <div className={cx("min-w-0 flex-1 px-5 pb-5", fitTable && "flex min-h-min flex-col")}>
         {children}
       </div>
       <ActionFooter

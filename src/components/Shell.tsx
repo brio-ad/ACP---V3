@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   CalendarDays,
   CheckCircle2,
@@ -18,7 +18,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Search,
-  ShieldCheck,
+  SlidersHorizontal,
   UserRoundCheck,
   UsersRound,
   X,
@@ -28,6 +28,15 @@ import {
 import { useStore, WORKSPACE_ID, type CustomerTab, type Route } from "../store";
 import { MODULE_LABEL } from "../groupsSpaces";
 import { Avatar, Button, Field, IconButton, Modal, Textarea, cx } from "./ui";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+} from "./ui/dropdown-menu";
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "./ui/sheet";
 
 export function Shell({ children }: { children: ReactNode }) {
@@ -36,7 +45,6 @@ export function Shell({ children }: { children: ReactNode }) {
     data,
     navigate,
     route,
-    teamTemplates,
 
     toasts,
     setupComplete,
@@ -76,15 +84,13 @@ export function Shell({ children }: { children: ReactNode }) {
       description: template && customer ? template.name + " · " + customer.name : customer?.name,
     },
     assign: { title: "Assign signature", description: customer?.name },
+    "add-employee": { title: "Add Employee", description: data.customers[0]?.domain },
     "groups-rules": {
       title: MODULE_LABEL,
       description: data.customers[0]?.domain,
     },
-    "department-editor": {
-      title:
-        route.name === "department-editor" && route.departmentId
-          ? "Edit department"
-          : "Create department",
+    "groups-rule": {
+      title: route.name === "groups-rule" && route.ruleId ? "Edit rule" : "Create new rule",
       description: data.customers[0]?.domain,
     },
   }[route.name];
@@ -94,16 +100,16 @@ export function Shell({ children }: { children: ReactNode }) {
     breadcrumbs.push({ label: "Workspace setup" });
   } else if (route.name === "users") {
     breadcrumbs.push({ label: "User Management" });
-  } else if (route.name === "groups-rules" || route.name === "department-editor") {
-    const id = route.name === "groups-rules" ? route.entryId : route.departmentId;
+  } else if (route.name === "add-employee") {
+    breadcrumbs.push(
+      { label: "Directory", route: { name: "customer", id: WORKSPACE_ID, tab: "directory" } },
+      { label: header.title },
+    );
+  } else if (route.name === "groups-rules") {
+    breadcrumbs.push({ label: MODULE_LABEL });
+  } else if (route.name === "groups-rule") {
     breadcrumbs.push({ label: MODULE_LABEL, route: { name: "groups-rules" } });
-    if (id)
-      breadcrumbs.push({
-        label: teamTemplates.find((d) => d.id === id)?.name ?? "Department",
-        route: { name: "groups-rules", entryId: id },
-      });
-    if (route.name === "department-editor")
-      breadcrumbs.push({ label: id ? "Edit department" : "Create department" });
+    breadcrumbs.push({ label: route.ruleId ? "Edit rule" : "Create new rule" });
   } else {
     const id = customerId ?? WORKSPACE_ID;
     if (route.name === "customer") {
@@ -159,9 +165,7 @@ export function Shell({ children }: { children: ReactNode }) {
   }
 
   function navigateDestination(id: DestinationId) {
-    if (id === "users") {
-      openUsers();
-    } else if (id === "groups-rules") {
+    if (id === "groups-rules") {
       navigate({ name: "groups-rules" });
       setMobileOpen(false);
     } else {
@@ -224,7 +228,7 @@ export function Shell({ children }: { children: ReactNode }) {
       )}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="z-30 flex min-h-16 shrink-0 border-b border-brio-subtle bg-brio-surface">
-          <div className="flex min-w-0 flex-1 items-stretch gap-3 px-5 py-2">
+          <div className="flex min-w-0 flex-1 items-stretch gap-2 px-3 py-2 sm:gap-3 sm:px-5">
             {setupComplete && (
               <div className="shrink-0 self-center lg:hidden">
                 <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
@@ -263,49 +267,47 @@ export function Shell({ children }: { children: ReactNode }) {
             <div className="flex min-w-0 flex-1 items-center">
               <FindWordmark />
             </div>
-            <WorkspaceProfile />
+            <WorkspaceProfile onUsers={openUsers} />
           </div>
         </header>
-        <main
-          id="main-scroll"
-          className="relative min-h-0 min-w-0 flex-1 overflow-y-auto scroll-pb-24"
-        >
-          <div className="flex min-h-full min-w-0 flex-col">
-            <div className="shrink-0 px-5 pt-6">
-              <nav aria-label="Breadcrumb" className="min-w-0 overflow-x-auto">
-                <ol className="flex min-w-max items-center gap-1.5 text-sm text-brio-muted">
-                  {breadcrumbs.map((crumb, index) => {
-                    const current = index === breadcrumbs.length - 1;
-                    return (
-                      <li key={index} className="flex items-center gap-1">
-                        {index > 0 && (
-                          <ChevronRight className="size-3 shrink-0" aria-hidden="true" />
-                        )}
-                        {current ? (
-                          <span aria-current="page" className="font-medium text-brio-ink">
-                            {crumb.label}
-                          </span>
-                        ) : crumb.route ? (
-                          <button
-                            type="button"
-                            onClick={() => crumb.route && navigate(crumb.route)}
-                            className="rounded-sm hover:text-brio-ink hover:underline focus-visible:outline-2 focus-visible:outline-brio-focus"
-                          >
-                            {crumb.label}
-                          </button>
-                        ) : (
-                          <span className="text-brio-muted">{crumb.label}</span>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ol>
-              </nav>
-            </div>
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <div className="shrink-0 px-5 pt-6 pb-5 max-sm:py-3">
+            <nav aria-label="Breadcrumb" className="min-w-0 overflow-x-auto">
+              <ol className="flex min-w-max items-center gap-1.5 text-sm text-brio-muted">
+                {breadcrumbs.map((crumb, index) => {
+                  const current = index === breadcrumbs.length - 1;
+                  return (
+                    <li key={index} className="flex items-center gap-1">
+                      {index > 0 && <ChevronRight className="size-3 shrink-0" aria-hidden="true" />}
+                      {current ? (
+                        <span aria-current="page" className="font-medium text-brio-ink">
+                          {crumb.label}
+                        </span>
+                      ) : crumb.route ? (
+                        <button
+                          type="button"
+                          onClick={() => crumb.route && navigate(crumb.route)}
+                          className="rounded-sm hover:text-brio-ink hover:underline focus-visible:outline-2 focus-visible:outline-brio-focus"
+                        >
+                          {crumb.label}
+                        </button>
+                      ) : (
+                        <span className="text-brio-muted">{crumb.label}</span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            </nav>
+          </div>
+          <div
+            id="main-scroll"
+            className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto scroll-pb-24"
+          >
             {(onboardingDialog === "ready-demo" || onboardingDialog === "ready-connected") && (
               <div
                 role="status"
-                className="mx-5 mt-5 flex items-start gap-3 rounded-brio-panel border border-brio-subtle bg-brio-brand-canvas p-4 text-brio-ink"
+                className="mx-5 mb-5 flex shrink-0 items-start gap-3 rounded-brio-panel border border-brio-subtle bg-brio-brand-canvas p-4 text-brio-ink"
               >
                 <CheckCircle2 className="mt-0.5 size-5 shrink-0" aria-hidden />
                 <div className="min-w-0 flex-1">
@@ -322,7 +324,10 @@ export function Shell({ children }: { children: ReactNode }) {
               </div>
             )}
             <div
-              className={cx("@container flex min-h-0 min-w-0 flex-1 flex-col", !isForm && "p-5")}
+              className={cx(
+                "@container flex min-h-min min-w-0 flex-1 flex-col",
+                !isForm && "px-5 pb-5",
+              )}
             >
               {children}
             </div>
@@ -402,7 +407,7 @@ function FindWordmark() {
   );
 }
 
-type DestinationId = CustomerTab | "users" | "groups-rules";
+type DestinationId = CustomerTab | "groups-rules";
 
 interface Destination {
   searchTerms?: string;
@@ -413,13 +418,11 @@ interface Destination {
 
 const moduleDestinations: Destination[] = [
   { id: "directory", label: "Directory", icon: UsersRound },
-  { id: "users", label: "User Management", icon: ShieldCheck },
   {
     id: "groups-rules",
     label: MODULE_LABEL,
     icon: ListChecks,
-    searchTerms:
-      "department memberships group & space rules groups & spaces groups and spaces group settings membership rules space rules group rules",
+    searchTerms: "groups & spaces groups and spaces group settings membership rules",
   },
   { id: "signatures", label: "Signatures", icon: FileSignature },
   { id: "delegates", label: "Delegates", icon: UserRoundCheck },
@@ -433,15 +436,15 @@ const moduleDestinations: Destination[] = [
 
 function activeDestinationFor(route: Route): DestinationId | undefined {
   switch (route.name) {
+    case "add-employee":
+      return "directory";
     case "customer":
       return route.tab ?? "directory";
-    case "users":
-      return "users";
     case "template":
     case "assign":
       return "signatures";
     case "groups-rules":
-    case "department-editor":
+    case "groups-rule":
       return "groups-rules";
     default:
       return undefined;
@@ -451,7 +454,6 @@ function activeDestinationFor(route: Route): DestinationId | undefined {
 const itemBase =
   "flex h-10 w-full items-center gap-3 rounded-brio-control text-left text-sm font-medium text-brio-ink focus-visible:outline-2 focus-visible:outline-brio-focus disabled:cursor-not-allowed disabled:opacity-50";
 const item = cx(itemBase, "px-3 hover:bg-brio-hover");
-
 function SidebarNavigation({
   collapsed = false,
   mobile = false,
@@ -570,106 +572,105 @@ function SidebarNavigation({
   );
 }
 
-function WorkspaceProfile() {
-  const { agent, logout, accessGrants } = useStore();
+function WorkspaceProfile({ onUsers }: { onUsers: () => void }) {
+  const { agent, logout, accessGrants, setupComplete, route } = useStore();
   const [open, setOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const signOutRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const closeOnOutsideClick = (event: PointerEvent) => {
-      if (!containerRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", closeOnOutsideClick);
-    return () => document.removeEventListener("pointerdown", closeOnOutsideClick);
-  }, [open]);
+  const lastItem = useRef<HTMLDivElement>(null);
 
   if (!agent) return null;
   const role = accessGrants.find((grant) => grant.email === agent.email.toLowerCase())?.role;
+  const roleLabel =
+    role === "super-admin" ? "Super Admin" : role === "admin" ? "Admin" : agent.email;
+  const avatar = <Avatar name={agent.name} size="profile" tone="neutral" />;
+  const actions = [
+    {
+      label: "User Management",
+      icon: SlidersHorizontal,
+      description: role === "super-admin" ? "Manage users and access" : "View users and access",
+      onSelect: onUsers,
+      visible: setupComplete,
+      active: route.name === "users",
+    },
+    { label: "Log Out", icon: LogOut, onSelect: logout, separated: true },
+  ].filter((action) => action.visible !== false);
+
   return (
-    <div
-      ref={containerRef}
-      className="relative min-w-0 max-w-[48%] shrink-0 self-center"
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && open) {
-          event.preventDefault();
-          setOpen(false);
-          triggerRef.current?.focus();
-        }
-      }}
-    >
-      <button
-        ref={triggerRef}
-        type="button"
+    <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
+      <DropdownMenuTrigger
         aria-label={"Profile for " + agent.name}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls="workspace-profile-menu"
-        onClick={() => setOpen((current) => !current)}
         onKeyDown={(event) => {
-          if (event.key === "ArrowDown") {
+          // Radix opens on ArrowDown. Keep ArrowUp as a shortcut to the last action.
+          if (event.key === "ArrowUp") {
             event.preventDefault();
             setOpen(true);
-            requestAnimationFrame(() => signOutRef.current?.focus());
+            requestAnimationFrame(() => lastItem.current?.focus());
           }
         }}
-        className="flex min-h-10 w-full items-center gap-2 rounded-brio-panel bg-brio-surface px-2 text-left text-brio-ink hover:bg-brio-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brio-focus sm:px-3"
+        className={cx(
+          "flex h-11 min-w-0 max-w-[calc(100%-6.5rem)] shrink-0 items-center gap-2 self-center rounded-brio-panel px-2 text-left text-brio-ink transition-colors hover:bg-brio-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brio-focus aria-expanded:bg-brio-hover sm:max-w-62 sm:gap-2.5",
+          actions.some((action) => action.active) && "ring-2 ring-brio-primary",
+        )}
       >
-        <Avatar name={agent.name} size="sm" tone="neutral" />
-        <div className="min-w-0">
-          <p className="truncate text-sm leading-6 font-medium" title={agent.name}>
-            {agent.name}
-          </p>
-          <p className="hidden truncate text-xs text-brio-muted sm:block" title={agent.email}>
-            {agent.email}
-            {role ? ` · ${role === "super-admin" ? "Super Admin" : "Admin"}` : ""}
-          </p>
-        </div>
+        {avatar}
+        <span className="min-w-0">
+          <span className="block truncate text-sm leading-5 font-medium">{agent.name}</span>
+          <span className="block truncate text-xs leading-4 text-brio-muted">{roleLabel}</span>
+        </span>
         <ChevronDown
-          className={cx("size-4 shrink-0 text-brio-ink sm:ml-2", open && "rotate-180")}
           aria-hidden
+          className={cx(
+            "size-4 shrink-0 text-brio-muted motion-safe:transition-transform",
+            open && "rotate-180",
+          )}
         />
-      </button>
-      {open && (
-        <div
-          id="workspace-profile-menu"
-          role="menu"
-          aria-label="Account"
-          className="absolute top-full right-0 z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-brio-panel border border-brio-subtle bg-brio-surface p-1 shadow-brio-overlay"
-        >
-          <div className="flex items-center gap-3 px-3 py-2.5">
-            <Avatar name={agent.name} size="sm" tone="neutral" />
-            <div className="min-w-0">
-              <p className="truncate text-sm font-medium text-brio-ink">{agent.name}</p>
-              <p className="truncate text-xs text-brio-muted" title={agent.email}>
-                {agent.email}
-              </p>
-              {role && (
-                <p className="text-xs text-brio-muted">
-                  {role === "super-admin" ? "Super Admin" : "Admin"}
-                </p>
-              )}
-            </div>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        sideOffset={8}
+        collisionPadding={12}
+        loop
+        aria-label="Account"
+        aria-labelledby={undefined}
+        className="w-68 max-w-[calc(100vw-1.5rem)] rounded-brio-control border-brio-border p-0 shadow-brio-overlay"
+      >
+        <DropdownMenuLabel className="mx-3.5 flex items-center gap-2.5 border-b border-brio-subtle px-0 py-3.5 font-normal">
+          {avatar}
+          <div className="min-w-0">
+            <p className="text-sm leading-5 font-medium text-brio-ink wrap-anywhere">
+              {agent.name}
+            </p>
+            <p className="text-xs text-brio-muted wrap-anywhere">{agent.email}</p>
           </div>
-          <div role="separator" className="my-1 border-t border-brio-subtle" />
-          <button
-            ref={signOutRef}
-            type="button"
-            role="menuitem"
-            onClick={logout}
-            className="flex h-9 w-full items-center gap-2 rounded-brio-control px-3 text-left text-sm text-brio-ink hover:bg-brio-hover focus-visible:bg-brio-hover focus-visible:outline-2 focus-visible:outline-brio-focus"
-          >
-            <LogOut className="size-4" aria-hidden />
-            Sign out
-          </button>
-        </div>
-      )}
-    </div>
+        </DropdownMenuLabel>
+        <DropdownMenuGroup className="flex flex-col gap-1 p-2 pointer-coarse:gap-2">
+          {actions.map(({ label, icon: Icon, active, description, separated, onSelect }, index) => (
+            <Fragment key={label}>
+              {separated && index > 0 && <DropdownMenuSeparator className="mx-1.5 my-0" />}
+              <DropdownMenuItem
+                ref={index === actions.length - 1 ? lastItem : undefined}
+                aria-label={label}
+                aria-description={description}
+                textValue={label}
+                aria-current={active ? "page" : undefined}
+                onSelect={onSelect}
+                className={cx(
+                  "min-h-10 cursor-pointer gap-4 rounded-brio-control px-3 py-2 text-sm leading-5 font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brio-focus pointer-coarse:min-h-11",
+                  active && "bg-brio-primary/15 font-semibold focus:bg-brio-primary/20",
+                )}
+              >
+                <Icon className="size-5 text-brio-ink" strokeWidth={1.6} aria-hidden />
+                <span>
+                  {label}
+                  {description && (
+                    <span className="block text-xs font-normal text-brio-muted">{description}</span>
+                  )}
+                </span>
+              </DropdownMenuItem>
+            </Fragment>
+          ))}
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

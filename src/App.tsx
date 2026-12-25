@@ -1,3 +1,4 @@
+import { AddEmployeePage } from "./pages/AddEmployeePage";
 import { StoreProvider, useStore } from "./store";
 import { Shell } from "./components/Shell";
 import { LoginPage } from "./pages/Login";
@@ -7,21 +8,21 @@ import { CustomerDetailPage } from "./pages/CustomerDetail";
 import { TemplateWizard } from "./pages/flows/TemplateWizard";
 import { AssignWizard } from "./pages/flows/AssignWizard";
 import { GroupsRulesTab } from "./pages/tabs/GroupsRulesTab";
-import { DepartmentEditor } from "./pages/TeamTemplateEditor";
+import { GroupsRuleEditor } from "./pages/GroupsRuleEditor";
 
 function Router() {
   const { route } = useStore();
   switch (route.name) {
     case "setup":
       return <SetupPage />;
+    case "add-employee":
+      return <AddEmployeePage />;
     case "users":
       return <UserManagementPage />;
     case "groups-rules":
       return <GroupsRulesTab />;
-    case "department-editor":
-      return (
-        <DepartmentEditor key={route.departmentId ?? "new"} departmentId={route.departmentId} />
-      );
+    case "groups-rule":
+      return <GroupsRuleEditor key={route.ruleId ?? "new"} ruleId={route.ruleId} />;
     case "customer":
       return (
         <CustomerDetailPage

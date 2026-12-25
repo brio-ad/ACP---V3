@@ -64,7 +64,7 @@ export function Avatar({
   tone = "color",
 }: {
   name: string;
-  size?: "sm" | "md";
+  size?: "sm" | "md" | "profile";
   tone?: "color" | "neutral";
 }) {
   const initials = name
@@ -74,14 +74,18 @@ export function Avatar({
     .join("");
   const color =
     tone === "neutral"
-      ? "bg-brio-ink text-white"
+      ? "bg-brio-hover text-brio-ink ring-1 ring-inset ring-brio-subtle"
       : AVATAR_COLORS[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % AVATAR_COLORS.length];
   return (
     <span
       className={cx(
         "inline-flex shrink-0 items-center justify-center rounded-full font-semibold",
         color,
-        size === "sm" ? "size-7 text-[11px]" : "size-8.5 text-xs",
+        size === "sm"
+          ? "size-7 text-[11px]"
+          : size === "profile"
+            ? "size-8 text-xs"
+            : "size-8.5 text-xs",
       )}
     >
       {initials}

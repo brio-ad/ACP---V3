@@ -60,7 +60,7 @@ export function ForwardingTab({ scope }: { scope: CustomerScope }) {
     }
     saveForwardingPlan({ ...draft, userId: user.id, updatedAt: new Date().toISOString() });
     setOpen(false);
-    toast(`Forwarding setup saved for ${fullName(user)} in this demo.`, "info");
+    toast(`Forwarding setup saved for ${fullName(user)}.`, "info");
   }
 
   return (

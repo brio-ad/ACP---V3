@@ -16,6 +16,7 @@ import {
   type Assignment,
   type Customer,
   type DirectoryUser,
+  type EmployeeAttribute,
   type Delegation,
   type ExternalContact,
   type ForwardingPlan,
@@ -24,7 +25,6 @@ import {
   type Template,
   type VacationPlan,
 } from "./data";
-import { onboardingSetup, onboardingRule, ruleRole, sameName } from "./departmentSetup";
 import { clearDemoRecallHistory, migrateDemoRecallHistory } from "./emailRecallDemo";
 import {
   seedMembershipRules,
@@ -66,8 +66,9 @@ export type Route =
     }
   | { name: "template"; customerId: string; templateId: string }
   | { name: "assign"; customerId: string; templateId?: string }
-  | { name: "groups-rules"; entryId?: string }
-  | { name: "department-editor"; departmentId?: string };
+  | { name: "groups-rules"; view?: "rules" | "departments"; entryId?: string }
+  | { name: "add-employee" }
+  | { name: "groups-rule"; ruleId?: string };
 
 interface Toast {
   id: number;
@@ -106,7 +107,7 @@ interface Store {
   saveMembershipRule: (rule: MembershipRule) => void;
   deleteMembershipRule: (id: string) => void;
   setMembershipRuleEnabled: (id: string, enabled: boolean) => void;
-  createEmployee: (employee: DirectoryUser, log: LogEntry) => void;
+  createEmployee: (employee: DirectoryUser, log: LogEntry, attributes: EmployeeAttribute[]) => void;
   updateEmployee: (employee: DirectoryUser) => void;
   deleteEmployee: (userId: string) => void;
   previewWorkspace: () => void;
@@ -166,17 +167,19 @@ const modulePaths: Record<CustomerTab, string> = {
 };
 
 export function routeUrl(route: Route): string {
+  if (route.name === "add-employee") return "#/directory/new";
   if (route.name === "setup") return "#/setup";
   if (route.name === "users") return "#/users";
   if (route.name === "groups-rules")
-    return route.entryId
-      ? "#/groups-and-spaces/departments/" + encodeURIComponent(route.entryId) + "/details"
-      : "#/groups-and-spaces/rules";
-  if (route.name === "department-editor")
     return (
-      "#/groups-and-spaces/departments/" +
-      (route.departmentId ? encodeURIComponent(route.departmentId) + "/edit" : "new")
+      "#/groups-and-spaces/" +
+      (route.view ?? "rules") +
+      (route.entryId ? "/" + encodeURIComponent(route.entryId) + "/details" : "")
     );
+  if (route.name === "groups-rule")
+    return route.ruleId
+      ? `#/groups-and-spaces/rules/${encodeURIComponent(route.ruleId)}`
+      : "#/groups-and-spaces/rules/new";
   if (route.name === "template")
     return `#/signatures/template/${encodeURIComponent(route.templateId)}`;
   if (route.name === "assign")
@@ -201,14 +204,21 @@ function routeFromUrl(): Route {
       return value;
     }
   };
+  if (parts[0] === "directory" && parts[1] === "new") return { name: "add-employee" };
   if (parts[0] === "groups-and-spaces") {
-    if (parts[1] === "departments" || parts[1] === "templates") {
-      if (parts[2] === "new") return { name: "department-editor" };
-      if (parts[2] && parts[3] === "edit")
-        return { name: "department-editor", departmentId: decode(parts[2]) };
-      if (parts[2]) return { name: "groups-rules", entryId: decode(parts[2]) };
-    }
-    return { name: "groups-rules" };
+    if (
+      parts[1] === "templates" ||
+      parts[1] === "departments" ||
+      (parts[1] === "rules" && parts[3] === "details")
+    )
+      return {
+        name: "groups-rules",
+        view: parts[1] === "templates" ? "departments" : parts[1],
+        entryId: parts[2] ? decode(parts[2]) : undefined,
+      };
+    if (parts[1] !== "rules" || !parts[2]) return { name: "groups-rules" };
+    if (parts[2] === "new") return { name: "groups-rule" };
+    return { name: "groups-rule", ruleId: decode(parts[2]) };
   }
   if (parts[0] === "users") return { name: "users" };
   if (parts[0] === "setup") return { name: "setup" };
@@ -253,6 +263,9 @@ function scopeSeed(seed: Seed): Seed {
     .find((item) => item.id === WORKSPACE_ID)
     ?.domain.toLowerCase();
   return {
+    employeeAttributes:
+      seed.employeeAttributes ??
+      seed.employeeAttributeNames?.map((name) => ({ name, type: "text", required: false })),
     customers: seed.customers.filter((item) => item.id === WORKSPACE_ID),
     users: { [WORKSPACE_ID]: seed.users[WORKSPACE_ID] ?? [] },
     templates: seed.templates.filter((item) => item.customerId === WORKSPACE_ID),
@@ -286,9 +299,7 @@ type StoredState = {
   membershipDefaults?: MembershipDefaults;
   teamTemplates?: TeamTemplate[];
   membershipRules?: MembershipRule[];
-  departmentMembershipsMigrated?: boolean;
-  onboardingRulesMigrated?: boolean;
-  departmentDefaultsRestored?: boolean;
+  departmentRoleDefaults?: boolean;
   completedSetupFor?: string | null;
 };
 
@@ -411,41 +422,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [membershipDefaults, saveMembershipDefaults] = useState<MembershipDefaults>(
     () => initial.membershipDefaults ?? seedMembershipDefaults(),
   );
-  const [setup] = useState(() =>
-    initial.departmentDefaultsRestored && initial.teamTemplates && initial.membershipRules
-      ? { departments: initial.teamTemplates, rules: initial.membershipRules }
-      : onboardingSetup(
-          initial.teamTemplates ?? seedTeamTemplates(),
-          initial.membershipRules ?? seedMembershipRules(),
-          initial.departmentMembershipsMigrated || initial.onboardingRulesMigrated,
-        ),
+  const [teamTemplates, setTeamTemplates] = useState<TeamTemplate[]>(
+    () => initial.teamTemplates ?? seedTeamTemplates(),
   );
-  const [teamTemplates, setTeamTemplates] = useState(setup.departments);
-  const saveTeamTemplate = useCallback((template: TeamTemplate) => {
-    setMembershipRules((current) =>
-      current.map((rule) =>
-        rule.departmentId === template.id
-          ? {
-              ...rule,
-              ...onboardingRule(
-                template,
-                template.roles?.find((role) => sameName(role, ruleRole(rule))) ?? ruleRole(rule),
-                rule.groupIds,
-                rule.spaceIds,
-                rule.id,
-              ),
-              enabled: rule.enabled,
-            }
-          : rule,
-      ),
-    );
-    setTeamTemplates((current) => [template, ...current.filter((item) => item.id !== template.id)]);
-  }, []);
-  const deleteTeamTemplate = useCallback((id: string) => {
-    setTeamTemplates((current) => current.filter((item) => item.id !== id));
-    setMembershipRules((current) => current.filter((r) => r.departmentId !== id));
-  }, []);
-  const [membershipRules, setMembershipRules] = useState(setup.rules);
+  const saveTeamTemplate = useCallback(
+    (template: TeamTemplate) =>
+      setTeamTemplates((current) => [
+        template,
+        ...current.filter((item) => item.id !== template.id),
+      ]),
+    [],
+  );
+  const deleteTeamTemplate = useCallback(
+    (id: string) => setTeamTemplates((current) => current.filter((item) => item.id !== id)),
+    [],
+  );
+  const [membershipRules, setMembershipRules] = useState<MembershipRule[]>(
+    () => initial.membershipRules ?? seedMembershipRules(),
+  );
   const [connected, setConnected] = useState(false);
   const [completedSetupFor, setCompletedSetupFor] = useState<string | null>(
     initial.completedSetupFor ?? null,
@@ -467,8 +461,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         membershipDefaults,
         teamTemplates,
         membershipRules,
-        departmentMembershipsMigrated: true,
-        departmentDefaultsRestored: true,
+        departmentRoleDefaults: true,
         completedSetupFor,
       }),
     );
@@ -520,13 +513,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
-  const createEmployee = useCallback<Store["createEmployee"]>((employee, log) => {
+  const createEmployee = useCallback<Store["createEmployee"]>((employee, log, attributes) => {
     if (log.customerId !== WORKSPACE_ID) return;
     setData((current) => {
       const directory = current.users[WORKSPACE_ID] ?? [];
       if (directory.some((user) => user.email.toLowerCase() === employee.email)) return current;
       return {
         ...current,
+        employeeAttributes: attributes,
         users: { ...current.users, [WORKSPACE_ID]: [employee, ...directory] },
         logs: [log, ...current.logs],
       };
@@ -980,9 +974,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setVacationPlans([]);
     setForwardingPlans([]);
     saveMembershipDefaults(seedMembershipDefaults());
-    const fresh = onboardingSetup(seedTeamTemplates(), seedMembershipRules());
-    setTeamTemplates(fresh.departments);
-    setMembershipRules(fresh.rules);
+    setTeamTemplates(seedTeamTemplates());
+    setMembershipRules(seedMembershipRules());
     setConnected(false);
     setCompletedSetupFor(null);
     setOnboardingDialog(null);

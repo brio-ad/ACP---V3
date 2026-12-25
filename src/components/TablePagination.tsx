@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button, Select } from "./ui";
 
 export const TABLE_PAGE_SIZES = [5, 10, 25, 50] as const;
-const DEFAULT_PAGE_SIZE = 10;
+export const DEFAULT_PAGE_SIZE = 10;
 
 export function useTablePage<T>(rows: readonly T[], initialRowIndex = 0) {
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);

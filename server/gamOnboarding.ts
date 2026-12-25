@@ -1,9 +1,11 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import {
+  roleTags,
   membershipSources,
   type MembershipDefaults,
   type EmployeeProfile,
+  type MembershipRule,
   type TeamTemplate,
 } from "../src/groupsSpaces";
 
@@ -26,7 +28,7 @@ export function gamRunner(executable: string): RunGam {
 interface Workspace {
   domain: string;
   admin: string;
-
+  rules: MembershipRule[];
   defaults?: MembershipDefaults;
   // Resolve the template and authorize employee-specific changes on the host.
   selectedTemplate?: TeamTemplate;
@@ -40,8 +42,7 @@ interface Workspace {
 export async function provisionEmployee(profile: EmployeeProfile, workspace: Workspace) {
   const { domain, admin, groupEmails, spaceNames, run } = workspace;
   const template = workspace.selectedTemplate;
-  if (template && template.name.trim().toLowerCase() !== profile.department.trim().toLowerCase())
-    throw new Error("Department mismatch.");
+  if (template && template.name !== profile.team) throw new Error("Template team mismatch.");
   const email = profile.email.trim().toLowerCase();
   const inDomain = (value: string) =>
     /^[a-z0-9][a-z0-9._+-]*@[a-z0-9.-]+$/i.test(value) &&
@@ -51,15 +52,16 @@ export async function provisionEmployee(profile: EmployeeProfile, workspace: Wor
     !inDomain(admin) ||
     !profile.firstName.trim() ||
     !profile.lastName.trim() ||
-    (!template && !profile.title.trim()) ||
-    !profile.department.trim()
+    (!template &&
+      !roleTags(profile.tags ?? "").length &&
+      !((profile.department.trim() || profile.team?.trim()) && profile.title.trim()))
   )
     throw new Error("Invalid Workspace profile.");
   const { matchedRules: rules, sources } = membershipSources(
     profile,
-    [],
+    workspace.rules,
     template,
-    workspace.defaults ? { ...workspace.defaults, limitedRoles: [] } : undefined,
+    workspace.defaults,
   );
   const groups = new Set(sources.flatMap((rule) => rule.groupIds));
   const spaces = new Set(sources.flatMap((rule) => rule.spaceIds));

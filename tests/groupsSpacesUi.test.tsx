@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { GROUP_CATALOG, SPACE_CATALOG, seedTeamTemplates } from "../src/groupsSpaces";
+import { GROUP_CATALOG, SPACE_CATALOG } from "../src/groupsSpaces";
 import App from "../src/App";
 import { buildSeed } from "../src/data";
 
@@ -21,69 +21,196 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-test("Onboarding Rules opens directly from full and collapsed navigation", () => {
+function rulesList() {
+  return screen.getByRole<HTMLTableElement>("table", { name: "Assignment Rules" }).tBodies[0];
+}
+test("Assignment Rules opens directly from full and collapsed navigation", () => {
   render(<App />);
   const nav = () => screen.getByRole("navigation", { name: "Main navigation" });
 
-  const rulesLink = within(nav()).getByRole("button", { name: "Onboarding Rules" });
-  expect(rulesLink.hasAttribute("aria-expanded")).toBe(false);
-  expect(within(nav()).queryByRole("button", { name: /(add|onboard) employee/i })).toBeNull();
-  expect(within(nav()).getByRole("button", { name: "Onboarding Rules" })).toBeTruthy();
-  expect(within(nav()).getAllByRole("button")[0].getAttribute("title")).toBe("Directory");
-  expect(within(nav()).getAllByRole("button")[1].getAttribute("title")).toBe("User Management");
-
+  const header = within(nav()).getByRole("button", { name: "Assignment Rules" });
+  expect(header.hasAttribute("aria-expanded")).toBe(false);
   const search = within(nav()).getByRole("searchbox", { name: "Search navigation" });
-  fireEvent.change(search, { target: { value: "membership rules" } });
-  expect(within(nav()).getByRole("button", { name: "Onboarding Rules" })).toBeTruthy();
-  expect(within(nav()).queryByRole("button", { name: "Onboard employee" })).toBeNull();
-  fireEvent.click(within(nav()).getByRole("button", { name: "Onboarding Rules" }));
+  fireEvent.change(search, { target: { value: "rules" } });
+  fireEvent.click(within(nav()).getByRole("button", { name: "Assignment Rules" }));
   expect(window.location.hash).toBe("#/groups-and-spaces/rules");
-  expect(
-    within(nav()).getByRole("button", { name: "Onboarding Rules" }).getAttribute("aria-current"),
-  ).toBe("page");
   let crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
-  expect(within(crumbs).getByText("Onboarding Rules").getAttribute("aria-current")).toBe("page");
-  expect(within(crumbs).queryByRole("button", { name: "Onboarding Rules" })).toBeNull();
-
   fireEvent.change(search, { target: { value: "" } });
-
-  fireEvent.click(screen.getByRole("button", { name: "Collapse navigation" }));
-  fireEvent.click(within(nav()).getByRole("button", { name: "Directory" }));
-  fireEvent.click(within(nav()).getByRole("button", { name: "Onboarding Rules" }));
-  expect(screen.getByRole("button", { name: "Expand navigation" })).toBeTruthy();
-  expect(screen.getByRole("heading", { name: "Onboarding Rules" })).toBeTruthy();
-});
-test("department search opens details with matching rule controls", () => {
-  window.history.replaceState(null, "", "#/groups-and-spaces/rules");
-  render(<App />);
-  fireEvent.change(screen.getByRole("searchbox", { name: "Search departments" }), {
-    target: { value: "Sales Team" },
+  act(() => {
+    window.history.replaceState(null, "", "#/groups-and-spaces/rules/rule_sales");
+    window.dispatchEvent(new PopStateEvent("popstate"));
   });
-  const list = screen.getByRole("table", { name: "Departments" });
-  expect(within(list).queryByRole("button")).toBeNull();
-  fireEvent.click(within(list).getByRole("link", { name: "View department Sales" }));
-  expect(screen.getByText("Create rule")).toBeTruthy();
-  expect(screen.getByRole("table", { name: "Roles" })).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Groups" }));
   expect(
-    within(screen.getByRole("table", { name: "Groups" })).getByText("Sales Team"),
-  ).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Chat spaces" }));
-  expect(
-    within(screen.getByRole("table", { name: "Chat spaces" })).getByText("Sales General"),
-  ).toBeTruthy();
-  expect(screen.queryByText("Sales Leaders")).toBeNull();
+    within(nav()).getByRole("button", { name: "Assignment Rules" }).getAttribute("aria-current"),
+  ).toBe("page");
+  expect(screen.getByRole("heading", { name: "Edit rule" })).toBeTruthy();
+  crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
+
+  expect(within(crumbs).getByRole("button", { name: "Assignment Rules" })).toBeTruthy();
+  expect(within(crumbs).getByText("Edit rule").getAttribute("aria-current")).toBe("page");
+  fireEvent.click(within(crumbs).getByRole("button", { name: "Assignment Rules" }));
+  expect(window.location.hash).toBe("#/groups-and-spaces/rules");
+
+  act(() => {
+    window.history.replaceState(null, "", "#/groups-and-spaces/rules/new");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  expect(screen.getByRole("heading", { name: "Create new rule" })).toBeTruthy();
+  crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
+  expect(within(crumbs).getByText("Create new rule").getAttribute("aria-current")).toBe("page");
+
+  act(() => {
+    window.history.replaceState(null, "", "#/groups-and-spaces/rules/missing-rule");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  expect(screen.getByText("Rule not found")).toBeTruthy();
 });
+
+test("membership rules can be filtered, created, edited, paused, persisted and deleted", async () => {
+  window.history.replaceState(null, "", "#/groups-and-spaces/rules");
+  const view = render(<App />);
+
+  expect(within(rulesList()).getAllByRole("row")).toHaveLength(9);
+  expect(within(rulesList()).getByText("Sales Department")).toBeTruthy();
+  expect(within(rulesList()).queryByRole("button")).toBeNull();
+  expect(within(rulesList()).queryByRole("switch")).toBeNull();
+  expect(screen.queryByText("Department templates")).toBeNull();
+  expect(screen.queryByText("Required memberships")).toBeNull();
+  fireEvent.change(screen.getByRole("combobox", { name: "Filter rules by status" }), {
+    target: { value: "inactive" },
+  });
+  expect(within(rulesList()).getAllByRole("row")).toHaveLength(1);
+  expect(within(rulesList()).getByText("Design Team")).toBeTruthy();
+
+  fireEvent.change(screen.getByRole("searchbox", { name: "Search rules" }), {
+    target: { value: "contractor" },
+  });
+  expect(screen.getByText("No rules match your filters")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+  expect(within(rulesList()).getAllByRole("row")).toHaveLength(9);
+
+  fireEvent.click(screen.getByRole("link", { name: "Edit Design Team" }));
+  fireEvent.click(screen.getByRole("button", { name: "Activate" }));
+  fireEvent.click(screen.getByRole("button", { name: "Deactivate" }));
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  fireEvent.click(screen.getByRole("button", { name: "Create rule" }));
+  expect(window.location.hash).toBe("#/groups-and-spaces/rules/new");
+  expect(screen.getByRole("heading", { name: "Create new rule" })).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Create rule" }));
+  expect(screen.getByText("Enter a rule name.")).toBeTruthy();
+  expect(screen.getByText("Fill in each condition or remove any blank ones.")).toBeTruthy();
+  expect(screen.getByText("Select at least one group or space.")).toBeTruthy();
+
+  fireEvent.change(screen.getByRole("textbox", { name: "Rule name" }), {
+    target: { value: "Marketing Contractors" },
+  });
+  fireEvent.change(screen.getByRole("textbox", { name: "Description" }), {
+    target: { value: "Marketing leaders and contractors" },
+  });
+  fireEvent.change(screen.getByRole("combobox", { name: "Value for condition 1" }), {
+    target: { value: "Marketing" },
+  });
+
+  fireEvent.click(screen.getByRole("button", { name: "Add condition" }));
+  fireEvent.change(screen.getByRole("combobox", { name: "Attribute for condition 2" }), {
+    target: { value: "title" },
+  });
+  expect(
+    (screen.getByRole("combobox", { name: "Value for condition 2" }) as HTMLInputElement).value,
+  ).toBe("");
+  fireEvent.change(screen.getByRole("combobox", { name: "Operator for condition 2" }), {
+    target: { value: "contains" },
+  });
+  fireEvent.change(screen.getByRole("combobox", { name: "Value for condition 2" }), {
+    target: { value: "Manager" },
+  });
+  fireEvent.change(screen.getByRole("combobox", { name: "Condition match" }), {
+    target: { value: "any" },
+  });
+
+  expect(screen.queryByRole("dialog")).toBeNull();
+  for (const [title, catalog] of [
+    ["Google Groups", GROUP_CATALOG],
+    ["Google Chat Spaces", SPACE_CATALOG],
+  ] as const) {
+    expect(within(screen.getByRole("list", { name: title })).getAllByRole("checkbox")).toHaveLength(
+      catalog.length,
+    );
+  }
+  fireEvent.change(screen.getByRole("searchbox", { name: "Search groups" }), {
+    target: { value: "marketing" },
+  });
+  expect(screen.queryByRole("checkbox", { name: "Sales Team" })).toBeNull();
+  fireEvent.click(membership("Marketing"));
+  fireEvent.click(membership("Marketing Campaigns"));
+  expect(
+    within(screen.getByRole("list", { name: "Google Groups" })).getByText("Marketing"),
+  ).toBeTruthy();
+  expect(
+    within(screen.getByRole("list", { name: "Google Chat Spaces" })).getByText(
+      "Marketing Campaigns",
+    ),
+  ).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Create rule" }));
+  expect(window.location.hash).toBe("#/groups-and-spaces/rules");
+  const created = within(rulesList()).getByText("Marketing Contractors").closest("tr");
+  expect(created).toBeTruthy();
+  expect(created?.cells[1].textContent).toBe("Department is Marketing or Role contains Manager");
+  expect(created?.cells[2].textContent).toBe("1 group · 1 space");
+  await waitFor(() => expect(localStorage.getItem(STORAGE_KEY)).toContain("Marketing Contractors"));
+
+  view.unmount();
+  render(<App />);
+  expect(within(rulesList()).getByText("Marketing Contractors")).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("link", { name: "Edit Marketing Contractors" }));
+  expect(window.location.hash).toMatch(/^#\/groups-and-spaces\/rules\/rule_/);
+  expect(screen.getByRole("heading", { name: "Edit rule" })).toBeTruthy();
+  expect((screen.getByRole("textbox", { name: "Rule name" }) as HTMLInputElement).value).toBe(
+    "Marketing Contractors",
+  );
+  expect(
+    (screen.getByRole("combobox", { name: "Condition match" }) as HTMLSelectElement).value,
+  ).toBe("any");
+  fireEvent.change(screen.getByRole("textbox", { name: "Rule name" }), {
+    target: { value: "Marketing Leaders" },
+  });
+  expect(membership("Marketing Campaigns").checked).toBe(true);
+  fireEvent.click(membership("Marketing Campaigns"));
+  expect(membership("Marketing Campaigns").checked).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  expect(window.location.hash).toBe("#/groups-and-spaces/rules");
+  const updated = within(rulesList()).getByText("Marketing Leaders").closest("tr");
+  expect(updated).toBeTruthy();
+  expect(updated?.cells[2].textContent).toBe("1 group");
+  fireEvent.click(screen.getByRole("link", { name: "Edit Marketing Leaders" }));
+  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+  let confirm = screen.getByRole("dialog", { name: "Delete rule?" });
+  fireEvent.click(within(confirm).getByRole("button", { name: "Cancel" }));
+  expect(screen.queryByRole("dialog", { name: "Delete rule?" })).toBeNull();
+  expect(screen.getByRole("heading", { name: "Edit rule" })).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+  confirm = screen.getByRole("dialog", { name: "Delete rule?" });
+  fireEvent.click(within(confirm).getByRole("button", { name: "Delete rule" }));
+  expect(within(rulesList()).queryByText("Marketing Leaders")).toBeNull();
+
+  await waitFor(() => expect(localStorage.getItem(STORAGE_KEY)).not.toContain("Marketing Leaders"));
+}, 20000);
+
 function membership(name: string) {
   return screen.getByRole<HTMLInputElement>("checkbox", { name });
 }
 function startEmployee() {
   window.history.replaceState(null, "", "#/directory");
   render(<App />);
-  fireEvent.click(screen.getByRole("button", { name: "Onboard employee" }));
-  const modal = within(screen.getByRole("dialog", { name: "Onboard employee" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add Employee" }));
+  expect(window.location.hash).toBe("#/directory/new");
+  expect(screen.queryByRole("dialog")).toBeNull();
   const enter = (label: RegExp, value: string) =>
-    fireEvent.change(modal.getByLabelText(label), { target: { value } });
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
   enter(/First name/, "Rima");
   enter(/Last name/, "Park");
   return {
@@ -93,12 +220,12 @@ function startEmployee() {
 }
 test("profile creation validates the domain, duplicates and matching inputs", () => {
   const { enter, create } = startEmployee();
-  enter(/Create email/, "rima@elsewhere.example");
+  enter(/^Email/, "rima@elsewhere.example");
   create();
   expect(screen.getByText(/Use a valid @/)).toBeTruthy();
   expect(screen.getByText("Select a department.")).toBeTruthy();
   expect(screen.getByText("Select a role.")).toBeTruthy();
-  enter(/Create email/, buildSeed("admin@brio.example").users.c_brio[0].email);
+  enter(/^Email/, buildSeed("admin@brio.example").users.c_brio[0].email);
   create();
   expect(screen.getByText(/already in the directory/)).toBeTruthy();
 });
@@ -109,146 +236,71 @@ test.each(["Security", "Reception"])(
     const { enter, create } = startEmployee();
     expect(screen.queryByLabelText(/Team template/)).toBeNull();
     expect(screen.queryByLabelText(/^Tags/)).toBeNull();
-    enter(/Create email/, "custom.security@brio.example");
+    enter(/^Email/, "custom.security@brio.example");
     enter(/^Department/, "Facility Management");
     enter(/^Role/, role);
-    const security = role === "Security";
-    expect(screen.queryByLabelText<HTMLInputElement>("Facility Security")?.checked ?? false).toBe(
-      security,
-    );
+    if (role === "Security") {
+      expect(membership("Facility Security").checked).toBe(true);
+      expect(membership("Security Operations").checked).toBe(true);
+    } else expect(membership("Facility Security").checked).toBe(false);
     create();
     expect(await screen.findByText("custom.security@brio.example")).toBeTruthy();
     const data = JSON.parse(localStorage.getItem(STORAGE_KEY)!).data;
     expect(data.users.c_brio[0]).toMatchObject({
       department: "Facility Management",
       title: role,
-      groupIds: security ? ["grp_facility_security"] : [],
-      spaceIds: security ? ["spc_security_operations"] : [],
+      groupIds: role === "Security" ? ["grp_facility_security"] : [],
+      spaceIds: role === "Security" ? ["spc_security_operations"] : [],
     });
-    expect(data.logs[0].results).toHaveLength(security ? 2 : 0);
+    expect(data.logs[0].results).toHaveLength(role === "Security" ? 2 : 0);
   },
 );
-test("create a department and adjust the preview only for this employee", async () => {
-  window.history.replaceState(null, "", "#/groups-and-spaces/rules");
-  const view = render(<App />);
-  const fill = (label: RegExp, value: string) =>
-    fireEvent.change(screen.getByLabelText(label), { target: { value } });
-  const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
-  click("Create department");
-  fill(/Department name/, "Inside Sales");
-  fill(/^Roles/, "Sales associate, Support / Accounts");
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(screen.queryByLabelText(/Apply rule/)).toBeNull();
-  fireEvent.click(membership("Sales Team"));
-  click("Save department");
-  click("Create rule");
-  fill(/^AND role/, "Sales associate");
-  fireEvent.click(membership("Sales General"));
-  click("Save & Apply");
-  expect(screen.getByRole("heading", { name: "Inside Sales" })).toBeTruthy();
-  view.unmount();
+test("rule suggestions can be changed for an individual employee", async () => {
   const { enter, create } = startEmployee();
-  enter(/^Department/, "Inside Sales");
+  enter(/^Department/, "Sales");
+  enter(/^Role/, "Sales Director");
   expect(membership("Sales Team").checked).toBe(true);
-  expect(membership("Sales General").checked).toBe(false);
-  enter(/^Role/, "Accounts");
-  expect(membership("Sales Team").checked).toBe(true);
-  enter(/^Role/, "Sales associate");
-  expect(membership("Sales General").checked).toBe(true);
-  expect(membership("Sales Team").checked).toBe(true);
+  expect(membership("Sales Leaders").checked).toBe(true);
   fireEvent.click(membership("Sales Team"));
-  click("Reset selection");
-  expect(membership("Sales Team").checked).toBe(true);
-  fireEvent.click(membership("Sales Team"));
-  const search = screen.getByRole("searchbox", { name: "Search groups and chat spaces" });
-  fireEvent.change(search, { target: { value: "New York" } });
-  fireEvent.click(membership("New York Office (Group)"));
-  enter(/^Role/, "Support");
-  enter(/^Role/, "Sales associate");
-  expect(membership("New York Office (Group)").checked).toBe(true);
-  expect(membership("New York Office (Chat space)").checked).toBe(false);
-  fireEvent.change(search, { target: { value: "" } });
-  fireEvent.click(membership("Selected only"));
-  expect(screen.queryByText("Sales Team")).toBeNull();
-  expect(membership("Sales General").checked).toBe(true);
+  fireEvent.change(screen.getByRole("searchbox", { name: "Search groups" }), {
+    target: { value: "All Company" },
+  });
+  expect(membership("All Company").checked).toBe(false);
+  fireEvent.click(membership("All Company"));
   create();
   expect(await screen.findByText("rima.park@brio.example")).toBeTruthy();
   const saved = JSON.parse(localStorage.getItem(STORAGE_KEY)!);
-  expect(saved.data.users.c_brio[0]).toMatchObject({
-    team: "Inside Sales",
-    tags: [],
-    groupIds: ["grp_new_york_office"],
-    spaceIds: ["spc_sales_general"],
-  });
-  expect(saved.data.logs[0].onboarding.templateName).toBe("Inside Sales");
-  expect(saved.data.logs[0].results.map((r: { name: string }) => r.name).sort()).toEqual([
-    "New York Office",
-    "Sales General",
-  ]);
-  expect(
-    saved.teamTemplates.find((d: { name: string }) => d.name === "Inside Sales").groupIds,
-  ).toEqual(["grp_sales_team"]);
-  expect(saved.membershipRules[0].spaceIds).toEqual(["spc_sales_general"]);
-}, 20000);
-
-test("Sales memberships stay the same for interns and directors", () => {
-  const { enter } = startEmployee();
-  enter(/^Department/, "Sales");
-  for (const role of ["Sales Director", "Intern"]) {
-    enter(/^Role/, role);
-    expect(membership("Sales Team").checked).toBe(true);
-    expect(membership("Sales Leaders").checked).toBe(false);
-  }
+  expect(saved.data.users.c_brio[0].groupIds).toContain("grp_all_company");
+  expect(saved.data.users.c_brio[0].groupIds).not.toContain("grp_sales_team");
 });
-test("legacy department-wide rules become editable department defaults", () => {
-  const initial = JSON.parse(localStorage.getItem(STORAGE_KEY)!);
-  const sales = seedTeamTemplates()[0];
-  localStorage.setItem(
-    STORAGE_KEY,
-    JSON.stringify({
-      ...initial,
-      departmentMembershipsMigrated: true,
-      onboardingRulesMigrated: true,
-      teamTemplates: [{ ...sales, roles: ["Sales Director"], groupIds: [], spaceIds: [] }],
-      membershipRules: [
-        {
-          id: "legacy",
-          departmentId: sales.id,
-          name: "Sales · All roles",
-          enabled: true,
-          match: "all",
-          conditions: [{ id: "sales", attribute: "department", operator: "is", value: "Sales" }],
-          groupIds: sales.groupIds,
-          spaceIds: sales.spaceIds,
-        },
-      ],
-    }),
-  );
+test("deactivation prevents the old Sales template from restoring the assignment", () => {
+  window.history.replaceState(null, "", "#/groups-and-spaces/rules/rule_sales");
+  const view = render(<App />);
+  fireEvent.click(screen.getByRole("button", { name: "Deactivate" }));
+  view.unmount();
   const { enter } = startEmployee();
   enter(/^Department/, "Sales");
-  expect(membership("Sales Team").checked).toBe(true);
-  expect(membership("Sales Team").disabled).toBe(false);
-  fireEvent.click(membership("Sales Team"));
+  enter(/^Role/, "Sales Director");
   expect(membership("Sales Team").checked).toBe(false);
-  expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).membershipRules).toEqual([]);
+  expect(membership("Sales Leaders").checked).toBe(true);
 });
-
-test("department changes reset the role and keep the full catalog available", () => {
+test("both catalogs show all memberships and department changes reset suggestions", () => {
   const { enter } = startEmployee();
-  const dialog = within(screen.getByRole("dialog"));
-  const role = dialog.getByRole<HTMLSelectElement>("combobox", { name: /^Role/ });
+  const employeePage = within(screen.getByRole("main"));
+  const role = employeePage.getByRole<HTMLSelectElement>("combobox", { name: /^Role/ });
   expect(role.disabled).toBe(true);
   enter(/^Department/, "Engineering");
   expect(within(role).getByRole("option", { name: "DevOps Engineer" })).toBeTruthy();
   enter(/^Role/, "Engineering Manager");
-  expect(membership("Engineering Leads").checked).toBe(false);
-  expect(dialog.queryByRole("button", { name: "Next page" })).toBeNull();
-  expect(
-    within(dialog.getByRole("group", { name: "Groups" })).getAllByRole("checkbox"),
-  ).toHaveLength(GROUP_CATALOG.length);
-  expect(
-    within(dialog.getByRole("group", { name: "Chat spaces" })).getAllByRole("checkbox"),
-  ).toHaveLength(SPACE_CATALOG.length);
+  expect(membership("Engineering Leads").checked).toBe(true);
+  expect(employeePage.queryByRole("button", { name: "Next page" })).toBeNull();
+  for (const [name, catalog] of [
+    ["Google Groups", GROUP_CATALOG],
+    ["Google Chat Spaces", SPACE_CATALOG],
+  ] as const) {
+    const list = within(employeePage.getByRole("list", { name }));
+    expect(list.getAllByRole("checkbox")).toHaveLength(catalog.length);
+  }
   enter(/^Department/, "Facility Management");
   expect(role.value).toBe("");
   expect(within(role).queryByRole("option", { name: "DevOps Engineer" })).toBeNull();
@@ -256,93 +308,148 @@ test("department changes reset the role and keep the full catalog available", ()
   expect(membership("Engineering Leads").checked).toBe(false);
 });
 
-test("Directory formats imported names, preserves membership edits and confirms deletion", async () => {
-  const { enter, create } = startEmployee();
-  enter(/^First name/, "MOHAMMED");
-  enter(/^Last name/, "ABDUS SAMAD");
-  enter(/^Department/, "Sales");
-  enter(/^Role/, "Sales Director");
-  fireEvent.click(membership("Sales Team"));
-  create();
-  const name = "Mohammed Abdus Samad";
-  const row = (await screen.findByText(name)).closest("tr")!;
-  expect(within(row.cells[0]).queryByText("Sales")).toBeNull();
-  expect(within(row.cells[2]).getByText("Sales")).toBeTruthy();
-  expect(within(row).getByText("Sales Director")).toBeTruthy();
-  const saved = () => JSON.parse(localStorage.getItem(STORAGE_KEY)!);
-  const original = saved().data.users.c_brio[0];
-  fireEvent.click(within(row).getByRole("button", { name: "Edit " + name }));
-  const edit = within(screen.getByRole("dialog", { name: "Edit employee" }));
-  expect(membership("Sales Team").checked).toBe(false);
-  fireEvent.change(edit.getByLabelText(/Work email/), {
-    target: { value: saved().data.users.c_brio[1].email },
-  });
-  fireEvent.click(edit.getByRole("button", { name: "Save changes" }));
-  expect(edit.getByText(/already in the directory/)).toBeTruthy();
-  fireEvent.change(edit.getByLabelText(/Work email/), { target: { value: "samad@brio.example" } });
-  fireEvent.click(edit.getByRole("button", { name: "Save changes" }));
-  expect(await screen.findByText("samad@brio.example")).toBeTruthy();
-  expect(saved().data.users.c_brio[0]).toMatchObject({
-    id: original.id,
-    email: "samad@brio.example",
-    groupIds: original.groupIds,
-    spaceIds: original.spaceIds,
-  });
-  const remove = () => fireEvent.click(screen.getByRole("button", { name: "Delete " + name }));
-  remove();
-  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-  expect(screen.getByText("samad@brio.example")).toBeTruthy();
-  remove();
-  fireEvent.click(screen.getByRole("button", { name: "Delete employee" }));
-  expect(screen.queryByText("samad@brio.example")).toBeNull();
-  expect(saved().data.users.c_brio.some((u: { id: string }) => u.id === original.id)).toBe(false);
-  expect(saved().data.logs[0].onboarding.employeeId).toBe(original.id);
-}, 20000);
-
-test("edit and delete department memberships directly", () => {
-  window.history.replaceState(null, "", "#/groups-and-spaces/rules");
+test("Create new rule allows twelve conditions and uses breadcrumb navigation", () => {
+  window.history.replaceState(null, "", "#/groups-and-spaces/rules/new");
   render(<App />);
-  const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
-  fireEvent.click(screen.getByRole("link", { name: "View department Facility Management" }));
-  click("Edit department");
-  expect(screen.queryByRole("dialog")).toBeNull();
-  fireEvent.click(membership("Sales Team"));
-  click("Save changes");
-  click("Groups");
-  expect(screen.getByText(/Sales Team/)).toBeTruthy();
-  click("Delete");
-  click("Delete department");
-  expect(screen.queryByRole("link", { name: "View department Facility Management" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Back to group settings/i })).toBeNull();
+  const add = screen.getByRole<HTMLButtonElement>("button", { name: "Add condition" });
+  for (let i = 1; i < 12; i++) fireEvent.click(add);
+  expect(add.disabled).toBe(true);
+  expect(screen.getByText("12 of 12 conditions")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Remove condition 12" }));
+  expect(add.disabled).toBe(false);
 });
 
-test("pausing a rule stops automatic selections without removing the rule", () => {
-  window.history.replaceState(null, "", "#/groups-and-spaces/rules");
-  const view = render(<App />);
-  fireEvent.click(screen.getByRole("button", { name: "Rules" }));
-  const row = screen
-    .getByRole("button", { name: "Delete rule for Facility Management · Security" })
-    .closest("tr")!;
-  fireEvent.click(within(row).getByRole("button", { name: /^Pause rule/ }));
-  expect(within(row).getByRole("button", { name: /^Resume rule/ })).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Create rule" }));
-  const dialog = within(screen.getByRole("dialog", { name: "Create rule" }));
-  const department = dialog.getByRole<HTMLSelectElement>("combobox", { name: "If department is" });
-  const role = dialog.getByRole<HTMLSelectElement>("combobox", { name: "AND role is" });
-  expect(role.disabled).toBe(true);
-  expect(dialog.getByRole("searchbox", { name: "Search groups and chat spaces" })).toBeTruthy();
-  expect(dialog.getByRole("checkbox", { name: "Security Operations" })).toBeTruthy();
-  expect(dialog.getByRole<HTMLButtonElement>("button", { name: "Save & Apply" }).disabled).toBe(
-    true,
+test("custom fields persist across employee pages without copying values", async () => {
+  const { enter, create } = startEmployee();
+  const open = () => fireEvent.click(screen.getByRole("button", { name: "Add custom attribute" }));
+  open();
+  const modal = within(screen.getByRole("dialog", { name: "Add custom attribute" }));
+  const name = (value: string) =>
+    fireEvent.change(modal.getByLabelText(/^Attribute name/), { target: { value } });
+  const add = () => fireEvent.click(modal.getByRole("button", { name: "Add attribute" }));
+  name("  ROLE ");
+  add();
+  expect(modal.getByText(/already exists/)).toBeTruthy();
+  name("Cost center");
+  add();
+  fireEvent.change(screen.getByLabelText("Cost center"), { target: { value: "0042" } });
+  expect(screen.getByLabelText<HTMLInputElement>("Cost center").value).toBe("0042");
+  open();
+  const second = within(screen.getByRole("dialog"));
+  fireEvent.change(second.getByLabelText(/^Attribute name/), { target: { value: "cost  CENTER" } });
+  fireEvent.click(second.getByRole("button", { name: "Add attribute" }));
+  expect(second.getByText(/already exists/)).toBeTruthy();
+  fireEvent.click(second.getByRole("button", { name: "Cancel" }));
+  enter(/^Department/, "Sales");
+  enter(/^Role/, "Sales Director");
+  create();
+  expect(await screen.findByText("rima.park@brio.example")).toBeTruthy();
+  expect(
+    JSON.parse(localStorage.getItem(STORAGE_KEY)!).data.users.c_brio[0].customAttributes,
+  ).toEqual([{ name: "Cost center", value: "0042" }]);
+  cleanup();
+  render(<App />);
+  fireEvent.click(screen.getByRole("button", { name: "Add Employee" }));
+  expect(screen.getByLabelText<HTMLInputElement>("Cost center").value).toBe("");
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(window.location.hash).toBe("#/directory");
+});
+
+test("typed attributes render together, enforce required fields and retain their types", async () => {
+  const { enter, create } = startEmployee();
+  enter(/^Department/, "Sales");
+  enter(/^Role/, "Sales Director");
+  fireEvent.click(screen.getByRole("button", { name: "Add custom attribute" }));
+  const dialog = within(screen.getByRole("dialog"));
+  const types = ["date", "number", "multiline", "email", "tel", "url", "time"];
+  types.forEach((type, index) => {
+    if (index) fireEvent.click(dialog.getByRole("button", { name: "Add another attribute" }));
+    fireEvent.change(dialog.getAllByLabelText(/^Attribute name/)[index], {
+      target: { value: "Field " + type },
+    });
+    fireEvent.change(dialog.getAllByLabelText(/^Type/)[index], { target: { value: type } });
+  });
+  fireEvent.click(dialog.getAllByLabelText("Make this field required")[0]);
+  fireEvent.click(dialog.getByRole("button", { name: "Add attribute" }));
+  const checkTypes = () =>
+    types.forEach((type) => {
+      const control = screen.getByLabelText<HTMLInputElement>(new RegExp("^Field " + type));
+      expect(control.type).toBe(type === "multiline" ? "textarea" : type);
+    });
+  checkTypes();
+  create();
+  expect(screen.getByText("This field is required.")).toBeTruthy();
+  expect(document.activeElement?.getAttribute("type")).toBe("date");
+  enter(/^Field date/, "2026-11-30");
+  enter(/^Field number/, "4.5");
+  enter(/^Field multiline/, "First\nSecond");
+  enter(/^Field email/, "invalid");
+  create();
+  expect(screen.getByLabelText(/^Field email/).getAttribute("aria-invalid")).toBe("true");
+  enter(/^Field email/, "other@example.org");
+  create();
+  expect(await screen.findByText("rima.park@brio.example")).toBeTruthy();
+  cleanup();
+  render(<App />);
+  fireEvent.click(screen.getByRole("button", { name: "Add Employee" }));
+  checkTypes();
+  const date = screen.getByLabelText<HTMLInputElement>(/^Field date/);
+  expect(date.required).toBe(true);
+  expect(date.value).toBe("");
+});
+
+test("rule values offer relevant choices, keyboard selection and multiple tags", () => {
+  window.history.replaceState(null, "", "#/groups-and-spaces/rules/new");
+  render(<App />);
+  const value = (n: number) =>
+    screen.getByRole<HTMLInputElement>("combobox", { name: "Value for condition " + n });
+  const detail = (key: string) =>
+    fireEvent.change(screen.getByRole("combobox", { name: "Attribute for condition 2" }), {
+      target: { value: key },
+    });
+  fireEvent.click(value(1));
+  fireEvent.click(screen.getByRole("option", { name: "Facility Management" }));
+  expect(value(1).value).toBe("Facility Management");
+  fireEvent.click(screen.getByRole("button", { name: "Add condition" }));
+  detail("title");
+  fireEvent.click(value(2));
+  expect(screen.queryByRole("option", { name: "Sales Director" })).toBeNull();
+  expect(screen.getByRole("option", { name: "Security" })).toBeTruthy();
+  fireEvent.change(value(2), { target: { value: "Sec" } });
+  fireEvent.keyDown(value(2), { key: "ArrowDown" });
+  fireEvent.keyDown(value(2), { key: "Enter" });
+  expect(value(2).value).toBe("Security");
+  for (const [key, option] of [
+    ["location", "New York, NY"],
+    ["employmentType", "Full-time"],
+    ["team", "XYZ"],
+    ["tags", "Platform"],
+  ]) {
+    detail(key);
+    expect(value(2).value).toBe("");
+    fireEvent.click(value(2));
+    fireEvent.click(screen.getByRole("option", { name: option }));
+    expect(value(2).value).toBe(option);
+  }
+  fireEvent.click(value(2));
+  fireEvent.click(screen.getByRole("option", { name: "Mobile" }));
+  expect(value(2).value).toBe("Platform, Mobile");
+});
+
+test("directory filters omit missing and whitespace-only department names", () => {
+  const data = buildSeed("admin@brio.example");
+  data.users.c_brio[0].department = "";
+  data.users.c_brio[1].department = "   ";
+  localStorage.setItem(
+    STORAGE_KEY,
+    JSON.stringify({ ...JSON.parse(localStorage.getItem(STORAGE_KEY)!), data }),
   );
-  const sales = within(department).getByRole<HTMLOptionElement>("option", { name: "Sales" });
-  fireEvent.change(department, { target: { value: sales.value } });
-  expect(role.disabled).toBe(false);
-  expect(within(role).getByRole("option", { name: "Sales Director" })).toBeTruthy();
-  expect(within(role).queryByRole("option", { name: "Security" })).toBeNull();
-  view.unmount();
-  const { enter } = startEmployee();
-  enter(/^Department/, "Facility Management");
-  enter(/^Role/, "Security");
-  expect(membership("Facility Security").checked).toBe(false);
-  expect(membership("Security Operations").checked).toBe(false);
+  render(<App />);
+  const filter = screen.getByRole<HTMLSelectElement>("combobox", { name: "Department" });
+  expect(
+    Array.from(filter.options)
+      .filter((option) => !option.value.trim())
+      .map((option) => option.text),
+  ).toEqual(["All departments"]);
 });

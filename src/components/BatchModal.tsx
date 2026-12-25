@@ -143,11 +143,7 @@ export function BatchModal({
           ))}
         </div>
       )}
-      {log && (
-        <p className="mt-4 text-sm text-brio-muted">
-          These results reflect local demo records. No Gmail changes were made.
-        </p>
-      )}
+      {log && <p className="mt-4 text-sm text-brio-muted">No Gmail changes were made.</p>}
       {log?.notification && (
         <p className="mt-2 text-xs text-brio-muted">
           Notification recipients are in the History. No email was sent.

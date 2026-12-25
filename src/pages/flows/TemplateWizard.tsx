@@ -59,12 +59,15 @@ export function TemplateWizard({
 
   return (
     <div className="flex min-w-0 flex-1 flex-col bg-canvas">
-      <div className="min-w-0 flex-1 p-5">
+      <div className="min-w-0 flex-1 px-5 pb-5">
         <Card className="@container flex w-full min-w-0 flex-col gap-5 p-5">
+          <h2
+            id="template-details"
+            className="page-header -mt-5 -mx-5 px-5 py-3 text-base font-semibold text-brio-ink"
+          >
+            Template Details
+          </h2>
           <section aria-labelledby="template-details">
-            <h2 id="template-details" className="mb-4 text-base font-semibold text-brio-ink">
-              Template Details
-            </h2>
             <div className="grid min-w-0 items-start gap-4 @min-[36rem]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
               <Field
                 label="Template name"
@@ -117,8 +120,7 @@ export function TemplateWizard({
               Notifications
             </h2>
             <p className="mt-1 mb-4 text-sm text-brio-muted">
-              Default recipients for deployments using this template. Email delivery is unavailable
-              in this demo.
+              Default recipients for deployments using this template. Email delivery is unavailable.
             </p>
             <NotifyPicker
               customer={customer}

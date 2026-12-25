@@ -79,8 +79,8 @@ export function VacationTab({ scope }: { scope: CustomerScope }) {
     setOpen(false);
     toast(
       picked.length === 1
-        ? `Vacation setup saved for ${fullName(picked[0])} in this demo.`
-        : `Vacation setup saved for ${picked.length} employees in this demo.`,
+        ? `Vacation setup saved for ${fullName(picked[0])}.`
+        : `Vacation setup saved for ${picked.length} employees.`,
       "info",
     );
   }
@@ -221,9 +221,6 @@ export function VacationTab({ scope }: { scope: CustomerScope }) {
               {error}
             </p>
           )}
-          <p className="text-xs leading-5 text-brio-muted">
-            Saved in this demo only. Workspace automation requires a verified backend.
-          </p>
         </form>
       </Modal>
     </>

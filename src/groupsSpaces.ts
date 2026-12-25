@@ -1,10 +1,10 @@
 import type { LogEntry, LogResult, OnboardingLogMeta } from "./data";
 
 /**
- * Shared display name for navigation and headings.
+ * Temporary module label. Rename here to update navigation and chrome.
  * Route slugs stay stable (`#/groups-and-spaces...`).
  */
-export const MODULE_LABEL = "Onboarding Rules";
+export const MODULE_LABEL = "Assignment Rules";
 
 export type MembershipAttribute =
   | "tags"
@@ -24,7 +24,6 @@ export interface RuleCondition {
 }
 
 export interface MembershipRule {
-  departmentId?: string;
   id: string;
   name: string;
   description: string;

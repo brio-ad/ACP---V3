@@ -263,3 +263,90 @@
     animation: none;
   }
 }
+
+/* The shell keeps breadcrumbs above the scroll area. Record tables scroll inside their cards. */
+#main-scroll .overflow-hidden:has(> .records-toolbar) {
+  overflow: clip;
+}
+#main-scroll .records-toolbar:has(h1, h2),
+#main-scroll .page-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background-color: var(--color-brio-surface);
+  border-radius: var(--radius-brio-panel) var(--radius-brio-panel) 0 0;
+}
+#main-scroll .records-toolbar:has(h1, h2) {
+  max-height: 55dvh;
+  overflow-y: auto;
+}
+#main-scroll .page-header.page-header-canvas {
+  background-color: var(--color-canvas);
+}
+#main-scroll:has(.page-header) {
+  scroll-padding-top: 9rem;
+}
+
+/* Shared menu surface for searchable lists and native customizable selects. */
+@layer components {
+  .brio-picker {
+    @apply max-h-[min(15rem,36dvh)] overflow-y-auto rounded-brio-control border border-brio-border bg-brio-surface p-1 text-sm text-brio-ink shadow-brio-overlay;
+  }
+}
+
+/* Keep the platform picker on browsers without customizable selects. */
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  .brio-select,
+  .brio-select::picker(select) {
+    appearance: base-select;
+  }
+  .brio-select {
+    align-items: center;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .brio-select:disabled {
+    cursor: not-allowed;
+  }
+  .brio-select::picker-icon {
+    display: none;
+  }
+  .brio-select::picker(select) {
+    @apply max-h-[min(15rem,36dvh)] overflow-y-auto rounded-brio-control border border-brio-border bg-brio-surface p-1 text-sm text-brio-ink shadow-brio-overlay;
+    margin-block: 0.25rem;
+    min-width: anchor-size(width);
+    max-width: calc(100vw - 1rem);
+    overscroll-behavior: contain;
+  }
+  .directory-filter::picker(select) {
+    width: max-content;
+    max-height: min(22rem, 50dvh);
+    scrollbar-width: thin;
+  }
+  .brio-select option {
+    @apply flex cursor-pointer items-center justify-between gap-2 rounded-brio-control px-3 py-2 text-brio-ink;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .brio-select option:is(:hover, :focus):enabled {
+    @apply bg-brio-hover;
+  }
+  .brio-select option:focus-visible {
+    @apply outline-2 -outline-offset-2 outline-brio-focus;
+  }
+  .brio-select option:disabled {
+    @apply cursor-not-allowed text-brio-muted;
+  }
+  .brio-select option::checkmark {
+    content: "";
+    order: 1;
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")
+      center/contain no-repeat;
+  }
+}

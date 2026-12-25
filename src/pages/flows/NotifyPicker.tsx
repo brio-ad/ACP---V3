@@ -142,7 +142,7 @@ export function NotifyPicker({
                 id={listId}
                 role="listbox"
                 aria-label="Matching notification recipients"
-                className="absolute bottom-full z-30 mb-1 max-h-48 w-full min-w-0 overflow-auto rounded-brio-panel border border-brio-subtle bg-brio-surface p-1 shadow-brio-overlay"
+                className="absolute bottom-full z-30 mb-1 w-full min-w-0 brio-picker"
               >
                 {matches.map(([email, { label }], index) => (
                   <li
@@ -151,7 +151,7 @@ export function NotifyPicker({
                     role="option"
                     aria-selected={index === active}
                     className={cx(
-                      "cursor-pointer rounded-brio-control px-2 py-1.5 hover:bg-brio-hover",
+                      "cursor-pointer rounded-brio-control px-3 py-2 hover:bg-brio-hover",
                       index === active && "bg-brio-hover",
                     )}
                     onMouseDown={(event) => event.preventDefault()}

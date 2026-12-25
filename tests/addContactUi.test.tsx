@@ -56,7 +56,6 @@ test("standalone module navigation filters destinations and restores legacy link
   expect(screen.queryByRole("button", { name: "Overview" })).toBeNull();
   for (const label of [
     "Directory",
-    "User Management",
     "Signatures",
     "Delegates",
     "Forwarding",
@@ -74,7 +73,8 @@ test("standalone module navigation filters destinations and restores legacy link
     screen.getByRole("navigation", { name: "Main navigation" }),
   ).getAllByRole("button");
   expect(navButtons[0].getAttribute("title")).toBe("Directory");
-  expect(navButtons[1].getAttribute("title")).toBe("User Management");
+  expect(navButtons[1].getAttribute("title")).toBe("Assignment Rules");
+  expect(screen.queryByRole("button", { name: "User Management" })).toBeNull();
   fireEvent.change(screen.getByRole("searchbox", { name: "Search navigation" }), {
     target: { value: "history" },
   });

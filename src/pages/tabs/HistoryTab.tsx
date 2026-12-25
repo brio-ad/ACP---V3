@@ -650,14 +650,34 @@ function LogDetail({
               .join(" · ")}
           </p>
           <p className="mt-1 text-xs text-brio-muted">
-            {log.onboarding.templateName && <span>Department {log.onboarding.templateName}</span>}
-            {log.onboarding.matchedRuleNames.length > 0 && (
-              <span> · Matched rules {log.onboarding.matchedRuleNames.join(", ")}</span>
+            {log.onboarding.templateName && (
+              <span>Department: {log.onboarding.templateName} · </span>
             )}
+            Matched rules:{" "}
+            {log.onboarding.matchedRuleNames.length
+              ? log.onboarding.matchedRuleNames.join(", ")
+              : "None"}
           </p>
         </div>
       )}
       <div className="records-toolbar flex flex-wrap items-center justify-between gap-3">
+        <Segmented
+          size="sm"
+          value={filter}
+          onChange={(value) => {
+            setFilter(value);
+            resetPage();
+          }}
+          options={[
+            { value: "all", label: `All ${log.results.length}` },
+            {
+              value: "applied",
+              label: log.kind === "onboarding" ? "Added" : "Applied",
+            },
+            { value: "skipped", label: "Skipped" },
+            { value: "failed", label: "Failed" },
+          ]}
+        />
         <div className="flex flex-wrap gap-2">
           {onRetry && (
             <Button size="sm" icon={<RotateCw className="size-3.5" />} onClick={onRetry}>
@@ -668,26 +688,6 @@ function LogDetail({
             Export CSV
           </Button>
         </div>
-        <div className="ml-auto">
-          {" "}
-          <Segmented
-            size="sm"
-            value={filter}
-            onChange={(value) => {
-              setFilter(value);
-              resetPage();
-            }}
-            options={[
-              { value: "all", label: `All ${log.results.length}` },
-              {
-                value: "applied",
-                label: log.kind === "onboarding" ? "Added" : "Applied",
-              },
-              { value: "skipped", label: "Skipped" },
-              { value: "failed", label: "Failed" },
-            ]}
-          />
-        </div>
       </div>
       <p className="border-b border-brio-subtle px-5 py-2 text-xs text-brio-muted">
         {counts(log).applied} {log.kind === "onboarding" ? "added" : "applied"} ·{" "}
@@ -695,8 +695,7 @@ function LogDetail({
       </p>
       {log.notification && (
         <p className="border-b border-brio-subtle px-4 py-2 text-xs text-brio-muted [overflow-wrap:anywhere]">
-          Notification requested for {log.notification.recipients.join(", ")}. No email was sent in
-          this demo.
+          Notification requested for {log.notification.recipients.join(", ")}. No email was sent.
         </p>
       )}
       <RecordsViewport ref={viewportRef} className="max-h-[min(30dvh,20rem)] overscroll-y-auto">

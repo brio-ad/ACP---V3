@@ -16,13 +16,6 @@ const softwareRoles = [
 ];
 export const departmentRoles: Record<string, readonly string[]> = {
   "Facility Management": [
-    "Sweeper",
-    "Office Help",
-    "House Keeping",
-    "Help Desk",
-    "Lounge",
-    "Waiting area",
-    "Maintenance",
     "Facilities Manager",
     "Facilities Coordinator",
     "Maintenance Technician",

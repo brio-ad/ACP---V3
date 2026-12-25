@@ -115,7 +115,8 @@ test("Workspace directory and User Management grant, edit, and remove ACP access
     within(screen.getByRole("table", { name: "Workspace directory" })).getAllByRole("row").length,
   ).toBeGreaterThan(2);
 
-  fireEvent.click(screen.getByRole("button", { name: "User Management" }));
+  fireEvent.pointerDown(screen.getByRole("button", { name: /^Profile for / }), { button: 0 });
+  fireEvent.click(screen.getByRole("menuitem", { name: "User Management" }));
   expect(screen.getByText(/1 of \d+ directory users have access/)).toBeTruthy();
   expect(
     within(screen.getByRole("table", { name: "Users with ACP access" })).getAllByRole("row"),

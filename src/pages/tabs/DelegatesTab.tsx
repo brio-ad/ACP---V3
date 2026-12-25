@@ -101,7 +101,7 @@ export function DelegatesTab({ scope }: { scope: CustomerScope }) {
         <div className="records-toolbar shrink-0">
           <RecordsHeading
             title="Mailbox delegates"
-            description="Select a mailbox owner to see who has access. Changes update demo records only."
+            description="Select a mailbox owner to see who has access."
           />
           <div className="mt-4 flex flex-wrap items-end gap-3">
             <div className="min-w-0 flex-1 basis-56 sm:max-w-lg">

@@ -471,7 +471,7 @@ export function UserManagementPage() {
                   id={listId}
                   role="listbox"
                   aria-label="Directory users"
-                  className="mt-2 max-h-48 overflow-y-auto rounded-brio-control border border-brio-border bg-brio-surface p-1"
+                  className="mt-1 brio-picker"
                 >
                   {shownMatches.map((user, index) => (
                     <li

@@ -1,32 +1,5 @@
-import type { ComponentProps, ComponentPropsWithoutRef, ReactNode } from "react";
-import { Card, cx } from "./ui";
-
-export function RecordsPage({ children }: { children: ReactNode }) {
-  return (
-    <Card className="@container flex min-h-min w-full min-w-0 flex-1 flex-col overflow-hidden">
-      {children}
-    </Card>
-  );
-}
-
-export function RecordsToolbarControls({
-  search,
-  navigation,
-}: {
-  search: ReactNode;
-  navigation?: ReactNode;
-}) {
-  return (
-    <div className="flex w-full min-w-0 flex-wrap items-center gap-3">
-      <div className="min-w-0 flex-1 basis-64 @[48rem]:max-w-80 [&>div]:w-full">{search}</div>
-      {navigation && (
-        <div className="ml-auto flex min-w-0 max-w-full justify-end [&>div]:justify-end">
-          {navigation}
-        </div>
-      )}
-    </div>
-  );
-}
+import type { ComponentProps, ComponentPropsWithoutRef } from "react";
+import { cx } from "./ui";
 
 export function RecordsHeading({ title, description }: { title: string; description: string }) {
   return (

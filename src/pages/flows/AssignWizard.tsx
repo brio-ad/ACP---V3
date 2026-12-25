@@ -227,7 +227,7 @@ export function AssignWizard({
       )}
       {step === 1 && template && (
         <Card className="@container flex w-full min-w-0 flex-col gap-6 p-5">
-          <div className="flex flex-col gap-2">
+          <div className="page-header -mt-5 -mx-5 px-5 py-3 flex flex-col gap-2">
             <StepHeading
               title="Review assignment"
               className=""
@@ -236,7 +236,7 @@ export function AssignWizard({
             <p className="text-xs text-brio-muted">
               {execution === "scheduled"
                 ? "Scheduling is unavailable. No deployment will be queued."
-                : "This demo updates the local assignment records only. Gmail mailboxes and email notifications are unaffected."}
+                : "Assignments are saved locally. Gmail mailboxes and email notifications are unaffected."}
             </p>
           </div>
           <AssignmentSummary
@@ -307,7 +307,7 @@ export function AssignWizard({
           <p className="text-xs text-brio-muted">
             {execution === "scheduled"
               ? "Connect a scheduler to enable scheduled assignments."
-              : `Confirming assigns this signature to ${recipientCount.toLocaleString()} selected ${recipientCount === 1 ? "recipient" : "recipients"} in the demo records. Suspended accounts are skipped.`}
+              : `Confirming assigns this signature to ${recipientCount.toLocaleString()} selected ${recipientCount === 1 ? "recipient" : "recipients"}. Suspended accounts are skipped.`}
           </p>
         </Card>
       )}

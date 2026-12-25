@@ -268,16 +268,15 @@ test("tags match complete tokens and empty fields never trigger exclusions", () 
 
 import { provisionEmployee } from "../server/gamOnboarding";
 function workspace(run: (args: string[]) => Promise<void>) {
+  const rule = customRule({
+    conditions: [{ id: "t", attribute: "tags", operator: "one-of", value: "Web" }],
+    groupIds: ["g"],
+    spaceIds: ["s"],
+  });
   return {
     domain: "brio.example",
     admin: "admin@brio.example",
-    selectedTemplate: {
-      id: "sales",
-      name: "Sales",
-      tags: [],
-      groupIds: ["g", "g"],
-      spaceIds: ["s"],
-    },
+    rules: [rule, { ...rule, id: "second" }],
     groupEmails: new Map([["g", "web@brio.example"]]),
     spaceNames: new Map([["s", "spaces/abc"]]),
     run,
@@ -384,8 +383,5 @@ test("GAM keeps required groups when an override tries to remove them", async ()
     defaults: { limitedRoles: ["Intern"], groupIds: ["g"], spaceIds: [] },
     approvedChanges: [{ type: "group", id: "g", include: false }],
   });
-  expect(result.memberships).toEqual([
-    { id: "g", type: "group", confirmed: true },
-    { id: "s", type: "space", confirmed: true },
-  ]);
+  expect(result.memberships).toEqual([{ id: "g", type: "group", confirmed: true }]);
 });

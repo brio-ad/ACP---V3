@@ -384,7 +384,7 @@ export function EmailRecallWorkflow({
                 </div>
                 <p className="rounded-brio-control bg-brio-warning-bg p-3 text-brio-warning-ink sm:p-4">
                   {isDemo
-                    ? "Demo preview: this recall only simulates recipient outcomes. No mailbox is changed."
+                    ? "Recipient outcomes are simulated. No mailbox is changed."
                     : "Recall is an attempt to move eligible internal mailbox copies to Trash. It cannot be guaranteed for every recipient."}
                 </p>
                 <Field label="Recall reason" required>
